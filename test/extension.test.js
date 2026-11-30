@@ -58,8 +58,12 @@ test("SSO: 저장된 아이디·비밀번호 자동 입력, 기본값은 로그�
   assert.equal(document.getElementById("userId").value, "gymuser");
   assert.equal(document.getElementById("userPw").value, "s3cret!");
   assert.deepEqual(clicks, []);
-  assert.ok(shown(window, document.getElementById("loginForm")));
+  // 폼 상자만이 아니라 안의 입력칸·버튼까지 보여야 함 (v0.1.0 버그: 폼 안쪽이 전부 숨겨짐)
+  for (const id of ["loginForm", "userId", "userPw", "loginBtn"]) {
+    assert.ok(shown(window, document.getElementById(id)), `#${id} 보임`);
+  }
   assert.ok(!shown(window, document.querySelector(".footer")));
+  assert.ok(!shown(window, document.querySelector(".banner")));
 });
 
 test("SSO: 자동 로그인 켜면 클릭, 90초 안에 다시 열면 재시도하지 않음", async () => {
