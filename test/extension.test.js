@@ -31,23 +31,25 @@ test("시작 화면(로그인됨): 예약 버튼만 보임", async () => {
   assert.ok(!shown(window, document.getElementById("footer_area")));
 });
 
-test("로그인 페이지: [로그인] 버튼으로 왔으면 통합 로그인을 자동 클릭, 비회원 영역은 숨김", async () => {
+test("로그인 페이지: [로그인] 버튼으로 와도 통합 로그인은 누르지 않고, 그 버튼만 남김", async () => {
   const clicks = [];
   const { window, document } = await load("login198.html", "https://www.best.or.kr/fmcs/198", {
     scripts: BEST,
     storage: { flow: { intent: "login", returnTo: "https://www.best.or.kr/fmcs/1", ts: Date.now() } },
     before: clickSpy("#ssoLogin", clicks), wait: 2500
   });
-  assert.deepEqual(clicks, ["#ssoLogin"]);
+  assert.deepEqual(clicks, []);
   assert.ok(shown(window, document.getElementById("ssoLogin")));
   assert.ok(!shown(window, document.querySelector(".guest_login")));
   assert.ok(!shown(window, document.querySelector(".lnb")));
 });
 
-test("로그인 페이지: 직접 들어왔으면(설정 꺼짐) 자동 클릭하지 않음", async () => {
+test("로그인 페이지: 설정에서 켠 경우에만 통합 로그인 자동 클릭", async () => {
   const clicks = [];
-  await load("login198.html", "https://www.best.or.kr/fmcs/198", { scripts: BEST, before: clickSpy("#ssoLogin", clicks) });
-  assert.deepEqual(clicks, []);
+  await load("login198.html", "https://www.best.or.kr/fmcs/198", {
+    scripts: BEST, storage: { settings: { autoSsoClick: true } }, before: clickSpy("#ssoLogin", clicks), wait: 2500
+  });
+  assert.deepEqual(clicks, ["#ssoLogin"]);
 });
 
 test("SSO: 저장된 아이디·비밀번호 자동 입력, 기본값은 로그인 버튼 누르지 않음", async () => {
@@ -58,8 +60,12 @@ test("SSO: 저장된 아이디·비밀번호 자동 입력, 기본값은 로그�
   assert.equal(document.getElementById("userId").value, "gymuser");
   assert.equal(document.getElementById("userPw").value, "s3cret!");
   assert.deepEqual(clicks, []);
-  assert.ok(shown(window, document.getElementById("loginForm")));
+  // 폼 상자만이 아니라 안의 입력칸·버튼까지 보여야 함 (v0.1.0 버그: 폼 안쪽이 전부 숨겨짐)
+  for (const id of ["loginForm", "userId", "userPw", "loginBtn"]) {
+    assert.ok(shown(window, document.getElementById(id)), `#${id} 보임`);
+  }
   assert.ok(!shown(window, document.querySelector(".footer")));
+  assert.ok(!shown(window, document.querySelector(".banner")));
 });
 
 test("SSO: 자동 로그인 켜면 클릭, 90초 안에 다시 열면 재시도하지 않음", async () => {

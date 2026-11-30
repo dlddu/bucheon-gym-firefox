@@ -134,8 +134,8 @@
       }
     }
 
-    // 안쪽 정리
-    (function prune(node) {
+    // 안쪽 정리 — root 자체가 남길 요소면(남길 요소가 하나뿐인 경우) 안쪽은 통째로 남긴다
+    if (!root.classList.contains("bgf-keep")) (function prune(node) {
       for (const child of node.children) {
         if (SKIP_TAGS.has(child.tagName) || child.classList.contains("bgf-keep")) continue;
         if (child.querySelector(".bgf-keep")) {
