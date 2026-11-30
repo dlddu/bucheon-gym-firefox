@@ -1,0 +1,285 @@
+/* www.best.or.kr/fmcs/* 페이지 라우터
+ * - /fmcs/1   시작 화면: 로그아웃 상태면 [로그인] 버튼만, 로그인 상태면 [예약] 버튼만
+ * - /fmcs/198 로그인: [로그인] 버튼으로 왔으면 "통합 로그인" 자동 클릭 → SSO 에서 자동 입력
+ * - /fmcs/541 일일이용신청: 안내문 숨김, 센터·종목 고정 후 조회, 달력·시간표·상품·예약신청만 남김
+ * - 그 외: 로그인 직후라면 시작 화면으로 복귀 */
+(function () {
+  "use strict";
+  const B = globalThis.BGF;
+  if (!B || window.top !== window) return;
+
+  const HOME_PATH = "/fmcs/1";
+  const RESERVE_PATH = "/fmcs/541";
+  const LOGIN_PATH = "/fmcs/198";
+  const path = location.pathname.replace(/\/+$/, "");
+
+  // 헤더/메뉴/푸터 안의 요소는 핵심 요소 후보에서 제외
+  const CHROME_SELECTOR = "header, nav, footer, #header, #footer, #gnb, .gnb, #lnb, .lnb, #topmenu, #skip, .skip";
+  const outsideChrome = (el) => !el.closest(CHROME_SELECTOR);
+  const nearSurvey = (el) => !!B.closestWith(el, (n) => B.compact(n.textContent).includes("만족도") && B.compact(n.textContent).length < 400, 5);
+
+  function contentScope(doc) {
+    const c = doc.getElementById("contents") || doc.getElementById("content") || doc.querySelector("main, [role=main]");
+    // 건너뛰기 링크 대상이 빈 <a id="contents"> 인 경우도 있으므로 자식이 있는지 확인
+    return c && c.children.length ? c : doc.body;
+  }
+
+  function prevHeading(el) {
+    const p = el.previousElementSibling;
+    if (p && (/^H[2-6]$/.test(p.tagName) || /tit|title/i.test(p.className))) return p;
+    return null;
+  }
+
+  // ---------------- 시작 화면 (fmcs/1) ----------------
+
+  function onHomePage(state) {
+    if (!state.settings.cleanup) return;
+    const loggedIn = B.isLoggedIn(document);
+    const panel = document.createElement("div");
+    panel.id = "bgf-home";
+    panel.className = "bgf-ui";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bgf-big";
+    btn.textContent = loggedIn ? "예약" : "로그인";
+    btn.addEventListener("click", async () => {
+      if (loggedIn) {
+        location.href = RESERVE_PATH;
+      } else {
+        // 로그인 페이지에서 "통합 로그인"을 자동으로 누르고, 로그인 후 이 화면으로 돌아오게 표시
+        await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
+        location.href = LOGIN_PATH;
+      }
+    });
+    panel.appendChild(btn);
+    document.body.appendChild(panel);
+    document.documentElement.classList.add("bgf-home");
+    B.setCleanup(document, true);
+    B.mountBar(document, { title: loggedIn ? "부천 헬스 예약 · 로그인됨" : "부천 헬스 예약" });
+  }
+
+  // ---------------- 로그인 (fmcs/198) ----------------
+
+  function loginKeep(doc) {
+    const scope = contentScope(doc);
+    const links = [...scope.querySelectorAll("a, button")].filter((el) => {
+      const t = B.compact(B.labelOf(el));
+      return t.includes("통합로그인") && !/찾기|재발급|가입/.test(t) && outsideChrome(el);
+    });
+    const keep = links.map((l) => B.closestWith(l, (n) => B.compact(n.textContent).includes("회원로그인") && !B.compact(n.textContent).includes("비회원"), 4) || l.parentElement || l);
+    const fields = B.findLoginFields(doc);
+    if (fields) keep.push(fields.form || fields.scope);
+    return { keep, links, scope };
+  }
+
+  async function onLoginPage(state) {
+    if (B.isLoggedIn(document)) return;
+    const { keep, links, scope } = loginKeep(document);
+    if (state.settings.cleanup && keep.length) {
+      B.isolate(keep, { root: scope });
+      B.setCleanup(document, true);
+      B.mountBar(document, { title: "부천 헬스 예약 · 로그인" });
+    }
+
+    // 공사 페이지 안에 직접 로그인 폼이 있으면 바로 입력
+    const r = await B.autoLogin(document, state, { timeoutMs: 1500 });
+    if (r.status === "cooldown") B.toast(document, "자동 로그인은 90초에 한 번만 시도합니다. 직접 로그인 버튼을 눌러 주세요.");
+    if (r.fields) return; // 이 페이지에 로그인 폼이 있었으면 SSO 로 넘어갈 필요 없음
+
+    const fresh = state.flow && state.flow.intent === "login" && Date.now() - (state.flow.ts || 0) < B.FLOW_TTL_MS;
+    if ((fresh || state.settings.autoSsoClick) && links.length) {
+      // 무한 반복 방지: 같은 탭에서 30초 안에 다시 누르지 않음
+      const last = Number(sessionStorage.getItem("bgf-sso-click") || 0);
+      if (Date.now() - last > 30000) {
+        sessionStorage.setItem("bgf-sso-click", String(Date.now()));
+        setTimeout(() => links[0].click(), 300);
+      }
+    }
+  }
+
+  // ---------------- 일일이용신청 (fmcs/541) ----------------
+
+  /** 예약 화면에서 남길 요소. select 는 선택 상자(센터·종목 + 조회) */
+  function reserveKeep(doc) {
+    const scope = contentScope(doc);
+    const keep = [];
+    const actions = B.findClickables(scope, ["조회", "예약신청", "예약하기", "신청하기", "결제하기"]).filter(outsideChrome);
+    actions.forEach((a) => a.classList.add("bgf-action"));
+    const query = actions.find((a) => B.compact(B.labelOf(a)) === "조회") || null;
+    keep.push(...actions);
+
+    // 센터·종목 선택 영역: 안내 문구 ~ 조회 버튼을 함께 감싸는 상자
+    let select = null;
+    for (const p of B.findByText(scope, ["종목을 선택", "센터를 선택", "센터과 종목", "센터와 종목"]).filter(outsideChrome)) {
+      const box = (query && B.closestWith(p, (n) => n.contains(query), 5)) || p;
+      select = select || box;
+      keep.push(box);
+    }
+    if (!select && query) select = B.closestWith(query, (n) => n.querySelector("select"), 4);
+
+    // 입력 요소(셀렉트, 라디오 등) — 검색창/만족도 조사 제외
+    const controls = [...scope.querySelectorAll("select, input, textarea, button")].filter((el) =>
+      outsideChrome(el) &&
+      !(el.tagName === "INPUT" && el.type === "hidden") &&
+      !/search|query|keyword|kwd|검색|satis|survey|poll/i.test(`${el.id} ${el.name} ${el.className} ${el.placeholder || ""}`) &&
+      !nearSurvey(el)
+    );
+    keep.push(...controls);
+
+    // 표: 달력, 시간대별 신청, 상품 선택 (취소규정 같은 안내 표는 제외)
+    for (const table of scope.querySelectorAll("table")) {
+      if (!outsideChrome(table)) continue;
+      const t = B.compact(table.textContent);
+      const isCalendar = t.includes("일월화수목금토") || /sunmontue/i.test(t);
+      const isData = ["사전예약인원", "잔여석", "상품명"].some((w) => t.includes(w));
+      if (isCalendar || isData) {
+        const box = isCalendar ? (B.closestWith(table, (n) => B.findClickables(n, ["이전", "다음", "오늘"]).length > 0, 4) || table) : table;
+        keep.push(box);
+        const h = prevHeading(box);
+        if (h) keep.push(h);
+      }
+    }
+
+    const hasCore = actions.length > 0 || keep.some((k) => k.tagName === "TABLE");
+    return { keep: hasCore ? keep : [], scope, select, query };
+  }
+
+  const isActive = (el) => /(^|\s)(on|active|selected|current)(\s|$)/.test(el.className) ||
+    el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-current") === "true" ||
+    !!(el.parentElement && /(^|\s)(on|active|selected|current)(\s|$)/.test(el.parentElement.className));
+
+  /** target(예: "소사국민체육센터")을 select/라디오/링크 중 하나로 고른다.
+   *  반환: "changed" | "same" | null(아직 없음) */
+  function chooseOption(scope, target) {
+    const want = B.compact(target);
+    const fire = (el, ...types) => types.forEach((t) => el.dispatchEvent(new el.ownerDocument.defaultView.Event(t, { bubbles: true })));
+
+    for (const sel of scope.querySelectorAll("select")) {
+      const opt = [...sel.options].find((o) => B.compact(o.textContent).includes(want));
+      if (!opt) continue;
+      if (sel.value === opt.value) return "same";
+      sel.value = opt.value;
+      fire(sel, "input", "change");
+      return "changed";
+    }
+    for (const input of scope.querySelectorAll('input[type="radio"], input[type="checkbox"]')) {
+      const esc = globalThis.CSS && CSS.escape ? CSS.escape : (s) => s.replace(/["\\]/g, "\\$&");
+      const label = (input.id && scope.ownerDocument.querySelector(`label[for="${esc(input.id)}"]`)) || input.closest("label") || input.parentElement;
+      if (!label || !B.compact(label.textContent).includes(want)) continue;
+      if (input.checked) return "same";
+      input.click();
+      return "changed";
+    }
+    const link = [...scope.querySelectorAll("a, button, li[onclick], span[onclick]")]
+      .find((el) => B.compact(B.labelOf(el)) === want || B.compact(B.labelOf(el)).startsWith(want));
+    if (link) {
+      if (isActive(link)) return "same";
+      link.click();
+      return "changed";
+    }
+    return null;
+  }
+
+  /** 센터·종목을 고정하고 조회. 페이지가 새로 고쳐지는 구조여도 무한 반복하지 않게 30초 가드 */
+  async function presetSelection(doc, settings, r) {
+    const box = r.select || r.scope;
+    const targets = [settings.center, settings.event].filter(Boolean);
+    let changed = false;
+    for (const target of targets) {
+      const res = await B.waitFor(doc, () => chooseOption(box, target), 4000);
+      if (!res) return { ok: false, missing: target };
+      if (res === "changed") {
+        changed = true;
+        await new Promise((ok) => setTimeout(ok, 800)); // 센터를 바꾸면 종목 목록이 다시 그려질 수 있음
+      }
+    }
+    if (changed) {
+      // 종목 목록이 다시 그려지며 초기화됐을 수 있으니 한 번 더 확인
+      for (const target of targets) chooseOption(box, target);
+    }
+    const key = "bgf-auto-query";
+    const last = Number(sessionStorage.getItem(key) || 0);
+    if (r.query && (changed || Date.now() - last > 30000)) {
+      sessionStorage.setItem(key, String(Date.now()));
+      r.query.click();
+    }
+    return { ok: true, changed };
+  }
+
+  async function onReservePage(state) {
+    if (state.flow && B.isLoggedIn(document)) await B.setLocal({ flow: null });
+
+    let r = reserveKeep(document);
+    if (!r.keep.length) {
+      // 표/버튼이 스크립트로 늦게 그려지는 경우 대기
+      await B.waitFor(document, () => reserveKeep(document).keep.length > 0, 5000);
+      r = reserveKeep(document);
+    }
+
+    const buttons = [];
+    if (!B.isLoggedIn(document)) {
+      buttons.push({
+        label: "로그인",
+        onClick: async () => {
+          await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
+          location.href = LOGIN_PATH;
+        }
+      });
+    }
+
+    if (state.settings.cleanup && r.keep.length) {
+      B.isolate(r.keep, { root: r.scope });
+      B.setCleanup(document, true);
+    } else if (state.settings.cleanup) {
+      B.log("예약 화면 핵심 요소를 찾지 못해 정리하지 않았습니다.");
+    }
+
+    const fixed = [state.settings.center, state.settings.event].filter(Boolean).join(" · ");
+    B.mountBar(document, { title: fixed || "부천 헬스 예약", buttons });
+
+    if (fixed) {
+      const res = await presetSelection(document, state.settings, r);
+      if (res.ok) {
+        // 고정했으니 선택 상자는 숨김 (원래 화면 버튼으로 다시 볼 수 있음)
+        if (r.select && r.select !== r.scope) r.select.classList.add("bgf-hidden");
+      } else {
+        B.toast(document, `"${res.missing}" 항목을 찾지 못해 자동 선택하지 못했습니다. 직접 골라 주세요.`);
+      }
+    }
+  }
+
+  // ---------------- 공통 ----------------
+
+  /** 로그인 직후면 원래 화면으로 복귀. 이동했으면 true */
+  async function returnIfLoggedIn(state) {
+    const { settings, flow } = state;
+    if (!flow || !flow.returnTo) return false;
+    if (Date.now() - (flow.ts || 0) > B.FLOW_TTL_MS) { await B.setLocal({ flow: null }); return false; }
+    if (!B.isLoggedIn(document)) return false;
+    await B.setLocal({ flow: null });
+    state.flow = null;
+    if (settings.returnAfterLogin && location.href !== flow.returnTo) { location.href = flow.returnTo; return true; }
+    return false;
+  }
+
+  async function main() {
+    const state = await B.getState();
+    if (path === RESERVE_PATH) return onReservePage(state);
+    if (await returnIfLoggedIn(state)) return;
+    if (path === HOME_PATH) return onHomePage(state);
+    if (path === LOGIN_PATH) return onLoginPage(state);
+  }
+
+  // 팝업에서 "화면 정리"를 바꾸면 즉시 반영
+  B.api.storage.onChanged.addListener((changes) => {
+    if (changes.settings && document.querySelector(".bgf-root, #bgf-home")) {
+      const s = Object.assign({}, B.DEFAULT_SETTINGS, changes.settings.newValue || {});
+      B.setCleanup(document, s.cleanup);
+    }
+  });
+
+  main().catch((e) => B.log("오류", e));
+
+  // 테스트용 노출
+  globalThis.BGF_BEST = { reserveKeep, loginKeep, chooseOption, main };
+})();

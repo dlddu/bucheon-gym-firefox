@@ -1,0 +1,309 @@
+/* 공용 유틸: 설정 저장소, 텍스트 매칭, 화면 정리(isolate), 자동 입력.
+ * 사이트의 정확한 id/class 에 기대지 않고 "텍스트와 구조"로 요소를 찾는다.
+ * 핵심 요소를 하나도 못 찾으면 아무것도 숨기지 않는다(fail-safe). */
+(function () {
+  "use strict";
+
+  const api = globalThis.browser || globalThis.chrome;
+
+  const DEFAULT_SETTINGS = {
+    cleanup: true,        // 예약에 필요 없는 UI 숨기기
+    autoFill: true,       // 저장된 아이디/비밀번호 자동 입력
+    autoSubmit: false,    // 입력 후 로그인 버튼까지 자동 클릭
+    autoSsoClick: false,  // 공사 로그인 페이지에서 "통합 로그인" 자동 클릭
+    returnAfterLogin: true, // 로그인 후 시작 화면(fmcs/1)으로 복귀
+    center: "소사국민체육센터", // 예약 화면에서 고정할 센터
+    event: "헬스프로그램"       // 예약 화면에서 고정할 종목
+  };
+
+  const HOME_URL = "https://www.best.or.kr/fmcs/1";
+  const RESERVE_URL = "https://www.best.or.kr/fmcs/541";
+  const FLOW_TTL_MS = 10 * 60 * 1000;
+  const AUTO_SUBMIT_COOLDOWN_MS = 90 * 1000;
+
+  const log = (...args) => console.debug("[부천헬스]", ...args);
+
+  async function getState() {
+    const data = await api.storage.local.get(["settings", "credentials", "flow", "lastAutoSubmit"]);
+    return {
+      settings: Object.assign({}, DEFAULT_SETTINGS, data.settings || {}),
+      credentials: data.credentials || null,
+      flow: data.flow || null,
+      lastAutoSubmit: data.lastAutoSubmit || 0
+    };
+  }
+
+  const setLocal = (obj) => api.storage.local.set(obj);
+
+  // ---------- 텍스트/요소 탐색 ----------
+
+  const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
+  const compact = (s) => (s || "").replace(/\s+/g, "");
+
+  function ownText(el) {
+    let t = "";
+    for (const n of el.childNodes) if (n.nodeType === 3) t += n.nodeValue;
+    return norm(t);
+  }
+
+  function labelOf(el) {
+    if (el.tagName === "INPUT") return norm(el.value || el.getAttribute("alt") || el.title);
+    const img = el.querySelector && el.querySelector("img[alt]");
+    return norm(el.textContent) || (img ? norm(img.alt) : "") || norm(el.title || el.getAttribute("aria-label"));
+  }
+
+  /** 클릭 가능한 요소 중 라벨이 정확히(공백 무시) 일치하는 것 */
+  function findClickables(scope, labels) {
+    const want = labels.map(compact);
+    const els = scope.querySelectorAll('a, button, input[type="button"], input[type="submit"], input[type="image"], [role="button"]');
+    return [...els].filter((el) => want.includes(compact(labelOf(el))));
+  }
+
+  /** 자기 텍스트(자식 텍스트 노드)에 phrase 가 들어 있는 가장 안쪽 요소들 */
+  function findByText(scope, phrases) {
+    const want = phrases.map(compact);
+    const out = [];
+    const walker = scope.ownerDocument.createTreeWalker(scope, 1 /* SHOW_ELEMENT */);
+    for (let el = walker.currentNode; el; el = walker.nextNode()) {
+      if (el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
+      const t = compact(ownText(el));
+      if (t && want.some((w) => t.includes(w))) out.push(el);
+    }
+    return out;
+  }
+
+  function isHiddenInput(el) {
+    return el.tagName === "INPUT" && (el.type || "").toLowerCase() === "hidden";
+  }
+
+  function isShown(el) {
+    if (isHiddenInput(el) || el.hidden || el.disabled) return false;
+    const win = el.ownerDocument.defaultView;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = win.getComputedStyle(n);
+      if (cs.display === "none" || cs.visibility === "hidden") return false;
+    }
+    return true;
+  }
+
+  function lowestCommonAncestor(els) {
+    if (!els.length) return null;
+    let lca = els[0];
+    for (const el of els.slice(1)) {
+      while (lca && !lca.contains(el)) lca = lca.parentElement;
+    }
+    return lca;
+  }
+
+  function closestWith(el, pred, maxUp = 6) {
+    for (let n = el, i = 0; n && i <= maxUp; n = n.parentElement, i++) {
+      if (pred(n)) return n;
+    }
+    return null;
+  }
+
+  // ---------- 화면 정리 ----------
+
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "TEMPLATE", "BASE", "TITLE", "HEAD"]);
+
+  /**
+   * keep 요소들만 남기고 나머지를 숨긴다.
+   * - root 바깥: root 의 조상마다 형제 요소를 숨김(헤더, 메뉴, 사이드바, 푸터 등)
+   * - root 안쪽: keep 을 포함하지도, keep 안에 있지도 않은 요소를 숨김(안내문, 공유버튼 등)
+   * 숨김은 클래스만 붙이므로 html.bgf-on 을 끄면 원래 화면으로 돌아간다.
+   */
+  function isolate(keepEls, opts = {}) {
+    const keep = [...new Set(keepEls.filter(Boolean))];
+    if (!keep.length) return null;
+    const doc = keep[0].ownerDocument;
+    const root = opts.root && keep.every((k) => opts.root.contains(k)) ? opts.root : lowestCommonAncestor(keep);
+    if (!root || root === doc.documentElement) return null;
+
+    keep.forEach((k) => k.classList.add("bgf-keep", "bgf-block"));
+    root.classList.add("bgf-root");
+
+    // 바깥 정리
+    for (let n = root; n && n !== doc.documentElement; n = n.parentElement) {
+      if (n !== root) n.classList.add("bgf-outer");
+      const parent = n.parentElement;
+      if (!parent) break;
+      for (const sib of parent.children) {
+        if (sib !== n && !SKIP_TAGS.has(sib.tagName) && !sib.classList.contains("bgf-ui")) {
+          sib.classList.add("bgf-hidden");
+        }
+      }
+    }
+
+    // 안쪽 정리
+    (function prune(node) {
+      for (const child of node.children) {
+        if (SKIP_TAGS.has(child.tagName) || child.classList.contains("bgf-keep")) continue;
+        if (child.querySelector(".bgf-keep")) {
+          child.classList.add("bgf-inner");
+          prune(child);
+        } else {
+          child.classList.add("bgf-hidden");
+        }
+      }
+    })(root);
+
+    // 모바일 대응: viewport 가 없으면 추가
+    if (!doc.querySelector('meta[name="viewport"]')) {
+      const m = doc.createElement("meta");
+      m.name = "viewport";
+      m.content = "width=device-width, initial-scale=1";
+      m.dataset.bgf = "1";
+      doc.head && doc.head.appendChild(m);
+    }
+    return root;
+  }
+
+  function setCleanup(doc, on) {
+    doc.documentElement.classList.toggle("bgf-on", !!on);
+  }
+
+  /** 상단 고정 바: 원래 화면 토글 + 추가 버튼 */
+  function mountBar(doc, { title, buttons = [] }) {
+    if (doc.getElementById("bgf-bar")) return doc.getElementById("bgf-bar");
+    const bar = doc.createElement("div");
+    bar.id = "bgf-bar";
+    bar.className = "bgf-ui";
+    const strong = doc.createElement("strong");
+    strong.textContent = title;
+    bar.appendChild(strong);
+
+    const add = (label, onClick) => {
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.addEventListener("click", onClick);
+      bar.appendChild(b);
+      return b;
+    };
+    buttons.forEach((b) => add(b.label, b.onClick));
+    const toggle = add("", () => {
+      const on = !doc.documentElement.classList.contains("bgf-on");
+      setCleanup(doc, on);
+      toggle.textContent = on ? "원래 화면" : "정리된 화면";
+    });
+    toggle.textContent = doc.documentElement.classList.contains("bgf-on") ? "원래 화면" : "정리된 화면";
+    doc.body.appendChild(bar);
+    doc.documentElement.classList.add("bgf-has-bar");
+    return bar;
+  }
+
+  // ---------- 자동 입력 ----------
+
+  /** 보이는 비밀번호 칸이 정확히 1개일 때만(비밀번호 변경 화면 제외) 로그인 폼으로 본다 */
+  function findLoginFields(doc) {
+    const pws = [...doc.querySelectorAll('input[type="password"]')].filter(isShown);
+    if (pws.length !== 1) return null;
+    const pw = pws[0];
+    const scope = pw.form || closestWith(pw, (n) => n.querySelectorAll("input").length >= 2, 8) || doc.body;
+    const inputs = [...scope.querySelectorAll("input")];
+    const textLike = (el) => ["text", "email", "tel", ""].includes((el.getAttribute("type") || "").toLowerCase());
+    const before = inputs.slice(0, inputs.indexOf(pw)).filter((el) => textLike(el) && isShown(el));
+    const id = before[before.length - 1] || inputs.find((el) => textLike(el) && isShown(el));
+    if (!id) return null;
+    return { id, pw, form: pw.form || null, scope };
+  }
+
+  function setValue(input, value) {
+    const proto = Object.getPrototypeOf(input);
+    const desc = Object.getOwnPropertyDescriptor(proto, "value") ||
+      Object.getOwnPropertyDescriptor(input.ownerDocument.defaultView.HTMLInputElement.prototype, "value");
+    input.focus();
+    if (desc && desc.set) desc.set.call(input, value);
+    else input.value = value;
+    const win = input.ownerDocument.defaultView;
+    for (const type of ["input", "change"]) input.dispatchEvent(new win.Event(type, { bubbles: true }));
+    input.dispatchEvent(new win.KeyboardEvent("keyup", { bubbles: true }));
+    input.blur();
+  }
+
+  function fillLogin(fields, creds) {
+    if (!creds || !creds.id || !creds.pw) return false;
+    if (!fields.id.value) setValue(fields.id, creds.id);
+    if (!fields.pw.value) setValue(fields.pw, creds.pw);
+    return fields.id.value === creds.id && !!fields.pw.value;
+  }
+
+  function findSubmit(fields) {
+    const scope = fields.form || fields.scope;
+    const explicit = scope.querySelector('button[type="submit"], input[type="submit"], input[type="image"]');
+    if (explicit) return explicit;
+    const byText = findClickables(scope, ["로그인", "LOGIN", "Login", "통합로그인"]);
+    if (byText.length) return byText[0];
+    const plainButtons = [...scope.querySelectorAll("button")].filter((b) => !b.type || b.type === "submit");
+    return plainButtons[0] || null;
+  }
+
+  function submitLogin(fields) {
+    const btn = findSubmit(fields);
+    if (btn) { btn.click(); return "click"; }
+    if (fields.form) {
+      if (fields.form.requestSubmit) fields.form.requestSubmit(); else fields.form.submit();
+      return "form";
+    }
+    return null;
+  }
+
+  /** 늦게 그려지는 요소를 기다림 */
+  function waitFor(doc, fn, timeoutMs = 8000) {
+    return new Promise((resolve) => {
+      const hit = fn();
+      if (hit) return resolve(hit);
+      const obs = new doc.defaultView.MutationObserver(() => {
+        const r = fn();
+        if (r) { obs.disconnect(); clearTimeout(t); resolve(r); }
+      });
+      obs.observe(doc.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+      const t = setTimeout(() => { obs.disconnect(); resolve(fn() || null); }, timeoutMs);
+    });
+  }
+
+  function isLoggedIn(doc) {
+    return findClickables(doc, ["로그아웃"]).length > 0;
+  }
+
+  /**
+   * 로그인 폼을 찾아 자동 입력하고, 설정에 따라 로그인까지 누른다.
+   * 비밀번호를 잘못 저장했을 때 계정 잠김을 막으려고 자동 로그인은 90초에 한 번만 시도한다.
+   */
+  async function autoLogin(doc, state, { timeoutMs = 8000 } = {}) {
+    const { settings, credentials } = state;
+    if (!settings.autoFill) return { status: "disabled" };
+    if (!credentials || !credentials.id || !credentials.pw) return { status: "no-credentials" };
+
+    const fields = await waitFor(doc, () => findLoginFields(doc), timeoutMs);
+    if (!fields) return { status: "no-form" };
+    if (!fillLogin(fields, credentials)) return { status: "fill-failed", fields };
+    if (!settings.autoSubmit) return { status: "filled", fields };
+
+    const now = Date.now();
+    if (now - (state.lastAutoSubmit || 0) < AUTO_SUBMIT_COOLDOWN_MS) {
+      return { status: "cooldown", fields };
+    }
+    await setLocal({ lastAutoSubmit: now });
+    await new Promise((r) => setTimeout(r, 300));
+    const how = submitLogin(fields);
+    return { status: how ? "submitted" : "no-submit", fields };
+  }
+
+  function toast(doc, text) {
+    const el = doc.createElement("div");
+    el.className = "bgf-ui bgf-toast";
+    el.textContent = text;
+    doc.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  globalThis.BGF = {
+    api, DEFAULT_SETTINGS, HOME_URL, RESERVE_URL, FLOW_TTL_MS, AUTO_SUBMIT_COOLDOWN_MS,
+    log, getState, setLocal,
+    norm, compact, labelOf, findClickables, findByText, isShown, lowestCommonAncestor, closestWith,
+    isolate, setCleanup, mountBar,
+    findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
+    autoLogin, toast
+  };
+})();

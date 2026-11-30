@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "부천 헬스 예약 도우미",
+  "short_name": "부천헬스예약",
+  "version": "0.1.0",
+  "description": "부천도시공사 일일이용(헬스) 예약 화면을 예약에 필요한 요소만 남기고 정리하고, 저장된 통합회원 아이디·비밀번호를 자동 입력합니다.",
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "bucheon-gym-firefox@dlddu.github.io",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.best.or.kr/*",
+    "https://best.or.kr/*",
+    "https://sso.bucheon.go.kr/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.best.or.kr/fmcs*",
+        "https://best.or.kr/fmcs*"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/best.js"
+      ],
+      "css": [
+        "src/content/cleanup.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://sso.bucheon.go.kr/*"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/sso.js"
+      ],
+      "css": [
+        "src/content/cleanup.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_title": "부천 헬스 예약",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": "icons/icon.svg"
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  }
+}

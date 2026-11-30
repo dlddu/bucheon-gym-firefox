@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>부천시 통합로그인</title></head>
+<body>
+<div class="top"><img src="logo.png" alt="부천시"></div>
+<div class="container">
+  <div class="login-box">
+    <h2>회원 통합로그인</h2>
+    <form id="loginForm" action="/sso/usr/login/proc" method="post">
+      <input type="hidden" name="csrf" value="x">
+      <input type="text" id="userId" name="userId" placeholder="아이디">
+      <input type="password" id="userPw" name="userPw" placeholder="비밀번호">
+      <a href="javascript:void(0)" id="loginBtn" class="btn">로그인</a>
+    </form>
+    <ul class="links"><li><a href="/sso/usr/self/idSearch">아이디 찾기</a></li></ul>
+  </div>
+  <div class="banner">공지사항 배너</div>
+</div>
+<div class="footer">(C) Bucheon City</div>
+</body></html>

@@ -1,0 +1,16 @@
+{
+  "name": "bucheon-gym-firefox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "부천도시공사 헬스장 일일이용 예약 도우미 Firefox 확장",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "web-ext lint --source-dir . --ignore-files 'test/**' 'node_modules/**' 'package*.json' 'web-ext-artifacts/**'",
+    "build": "web-ext build --source-dir . --overwrite-dest --filename bucheon-gym-firefox-{version}.zip --ignore-files 'test/**' 'node_modules/**' 'package*.json' 'web-ext-artifacts/**' 'README.md' '.github/**'",
+    "start": "web-ext run --source-dir . --start-url https://www.best.or.kr/fmcs/541"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1",
+    "web-ext": "^10.8.0"
+  }
+}

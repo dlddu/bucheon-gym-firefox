@@ -1,0 +1,123 @@
+/* 모든 규칙은 html.bgf-on 일 때만 적용 → 토글 한 번으로 원래 화면 복원 */
+
+html.bgf-on .bgf-hidden { display: none !important; }
+
+/* 사이트 고정 폭(min-width: 1200px 등) 해제 */
+html.bgf-on,
+html.bgf-on body {
+  min-width: 0 !important;
+  width: auto !important;
+  overflow-x: hidden !important;
+  background: #f4f6f8 !important;
+}
+
+/* 본문까지 이어지는 바깥 래퍼: 레이아웃 효과 제거 */
+html.bgf-on .bgf-outer {
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  position: static !important;
+  left: auto !important;
+  transform: none !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 남은 본문: 가운데 한 열 */
+html.bgf-on .bgf-root {
+  float: none !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 860px !important;
+  margin: 0 auto !important;
+  padding: 16px 12px 40px !important;
+  background: transparent !important;
+}
+html.bgf-on.bgf-has-bar .bgf-root { padding-top: 60px !important; }
+
+/* 본문 안쪽 래퍼와 남긴 블록은 세로로 쌓기 */
+html.bgf-on .bgf-inner,
+html.bgf-on .bgf-block {
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html.bgf-on .bgf-block:not(.bgf-action):not(input):not(select):not(button):not(textarea):not(h2):not(h3):not(h4):not(h5):not(h6) {
+  display: block;
+  margin: 0 0 14px !important;
+  background: #fff;
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+html.bgf-on .bgf-root table { width: 100% !important; table-layout: auto !important; }
+html.bgf-on .bgf-root img { max-width: 100%; height: auto; }
+
+/* 주요 버튼 크게 */
+html.bgf-on .bgf-action {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 18px !important;
+  margin: 6px 4px !important;
+  border-radius: 8px !important;
+  background: #1f6feb !important;
+  color: #fff !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  text-decoration: none !important;
+  box-sizing: border-box;
+}
+html.bgf-on .bgf-root select,
+html.bgf-on .bgf-root input[type="text"],
+html.bgf-on .bgf-root input[type="password"] {
+  min-height: 40px;
+  font-size: 16px; /* iOS/안드로이드 자동 확대 방지 */
+  max-width: 100%;
+}
+
+/* 시작 화면(fmcs/1): 사이트 내용을 전부 가리고 큰 버튼 하나만 */
+html.bgf-on.bgf-home body > *:not(.bgf-ui) { display: none !important; }
+#bgf-home { display: none; }
+html.bgf-on.bgf-home #bgf-home {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 48px 16px 16px; box-sizing: border-box;
+}
+#bgf-home .bgf-big {
+  width: min(80vw, 360px); height: 120px; border: 0; border-radius: 20px;
+  background: #1f6feb; color: #fff; cursor: pointer;
+  font: 700 36px/1 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  box-shadow: 0 6px 20px rgba(31, 111, 235, .35);
+}
+#bgf-home .bgf-big:active { transform: scale(.98); }
+
+/* 확장 프로그램 UI */
+#bgf-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 2147483646;
+  display: flex; align-items: center; gap: 8px;
+  height: 48px; padding: 0 12px; box-sizing: border-box;
+  background: #0d1117; color: #fff;
+  font: 14px/1.2 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+#bgf-bar strong { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bgf-bar button {
+  height: 32px; padding: 0 12px; border: 1px solid #30363d; border-radius: 6px;
+  background: #21262d; color: #fff; font: inherit; cursor: pointer;
+}
+html:not(.bgf-on) #bgf-bar { opacity: .85; }
+.bgf-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483647;
+  max-width: 90vw; padding: 10px 14px; border-radius: 8px;
+  background: #0d1117; color: #fff; font: 14px/1.4 system-ui, sans-serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
+}
