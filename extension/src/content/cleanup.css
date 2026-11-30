@@ -39,7 +39,7 @@ html.bgf-on .bgf-root {
   padding: 16px 12px 40px !important;
   background: transparent !important;
 }
-html.bgf-on.bgf-has-bar .bgf-root { padding-top: 60px !important; }
+html.bgf-on.bgf-has-bar .bgf-root { padding-bottom: 72px !important; }
 
 /* 본문 안쪽 래퍼와 남긴 블록은 세로로 쌓기 */
 html.bgf-on .bgf-inner,
@@ -86,7 +86,14 @@ html.bgf-on .bgf-root input[type="password"] {
   max-width: 100%;
 }
 
-/* 시작 화면(fmcs/1): 사이트 내용을 전부 가리고 큰 버튼 하나만 */
+/* 시작 화면(fmcs/1): 배치는 그대로, 사이트의 진짜 버튼(.bgf-show)만 보이게 */
+html.bgf-on.bgf-spot body { visibility: hidden !important; }
+html.bgf-on.bgf-spot .bgf-show,
+html.bgf-on.bgf-spot .bgf-show *,
+html.bgf-on.bgf-spot .bgf-ui,
+html.bgf-on.bgf-spot .bgf-ui * { visibility: visible !important; }
+
+/* 시작 화면 대체(메뉴 버튼을 못 찾았을 때): 사이트 내용을 전부 가리고 큰 버튼 하나만 */
 html.bgf-on.bgf-home body > *:not(.bgf-ui) { display: none !important; }
 #bgf-home { display: none; }
 html.bgf-on.bgf-home #bgf-home {
@@ -103,7 +110,7 @@ html.bgf-on.bgf-home #bgf-home {
 
 /* 확장 프로그램 UI */
 #bgf-bar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 2147483646;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 2147483646;
   display: flex; align-items: center; gap: 8px;
   height: 48px; padding: 0 12px; box-sizing: border-box;
   background: #0d1117; color: #fff;
@@ -117,7 +124,7 @@ html.bgf-on.bgf-home #bgf-home {
 html:not(.bgf-on) #bgf-bar { opacity: .85; }
 .bgf-toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483647;
-  max-width: 90vw; padding: 10px 14px; border-radius: 8px;
+  max-width: 90vw; padding: 10px 14px; margin-bottom: 48px; border-radius: 8px;
   background: #0d1117; color: #fff; font: 14px/1.4 system-ui, sans-serif;
   box-shadow: 0 4px 12px rgba(0, 0, 0, .3);
 }
