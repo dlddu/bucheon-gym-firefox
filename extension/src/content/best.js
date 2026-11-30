@@ -1,6 +1,6 @@
 /* www.best.or.kr/fmcs/* 페이지 라우터
  * - /fmcs/1   시작 화면: 로그아웃 상태면 [로그인] 버튼만, 로그인 상태면 [예약] 버튼만
- * - /fmcs/198 로그인: [로그인] 버튼으로 왔으면 "통합 로그인" 자동 클릭 → SSO 에서 자동 입력
+ * - /fmcs/198 로그인: "통합 로그인 바로가기"만 남김(직접 누름) → SSO 에서 자동 입력
  * - /fmcs/541 일일이용신청: 안내문 숨김, 센터·종목 고정 후 조회, 달력·시간표·상품·예약신청만 남김
  * - 그 외: 로그인 직후라면 시작 화면으로 복귀 */
 (function () {
@@ -46,7 +46,7 @@
       if (loggedIn) {
         location.href = RESERVE_PATH;
       } else {
-        // 로그인 페이지에서 "통합 로그인"을 자동으로 누르고, 로그인 후 이 화면으로 돌아오게 표시
+        // 로그인 후 이 화면으로 돌아오게 표시
         await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
         location.href = LOGIN_PATH;
       }
@@ -86,8 +86,8 @@
     if (r.status === "cooldown") B.toast(document, "자동 로그인은 90초에 한 번만 시도합니다. 직접 로그인 버튼을 눌러 주세요.");
     if (r.fields) return; // 이 페이지에 로그인 폼이 있었으면 SSO 로 넘어갈 필요 없음
 
-    const fresh = state.flow && state.flow.intent === "login" && Date.now() - (state.flow.ts || 0) < B.FLOW_TTL_MS;
-    if ((fresh || state.settings.autoSsoClick) && links.length) {
+    // "통합 로그인 바로가기"(로그인 3)는 기본적으로 사용자가 직접 누른다. 설정에서 켠 경우에만 자동 클릭
+    if (state.settings.autoSsoClick && links.length) {
       // 무한 반복 방지: 같은 탭에서 30초 안에 다시 누르지 않음
       const last = Number(sessionStorage.getItem("bgf-sso-click") || 0);
       if (Date.now() - last > 30000) {
