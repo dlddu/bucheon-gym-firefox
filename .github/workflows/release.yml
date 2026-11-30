@@ -1,0 +1,137 @@
+name: Release
+
+# 두 가지 방법으로 릴리스할 수 있다.
+#  1) Actions → Release → Run workflow  (폰에서도 가능)
+#     bump=patch|minor|major 이면 버전을 올려 main에 커밋한 뒤 그 버전으로 릴리스,
+#     bump=none 이면 현재 manifest 버전 그대로 릴리스.
+#  2) PC에서 `npm run release` (= npm version patch && git push --follow-tags) → v* 태그 push
+#
+# 필요한 설정 (Settings → Secrets and variables → Actions)
+#   secrets.AMO_JWT_ISSUER  : AMO API key (user:xxxx:xxx)
+#   secrets.AMO_JWT_SECRET  : AMO API secret
+#   vars.AMO_CHANNEL        : "unlisted"(기본, 직접 배포) 또는 "listed"(AMO 공개)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "버전 올리기 (none = 현재 버전 그대로)"
+        type: choice
+        options: [patch, minor, major, none]
+        default: patch
+      verbose:
+        description: "web-ext를 --verbose로 실행 (서명 실패 디버깅용)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CHANNEL: ${{ vars.AMO_CHANNEL || 'unlisted' }}
+      VERBOSE: ${{ inputs.verbose && '--verbose' || '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Check secrets
+        env:
+          K: ${{ secrets.AMO_JWT_ISSUER }}
+          S: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$K" ] || [ -z "$S" ]; then
+            echo "::error::AMO_JWT_ISSUER / AMO_JWT_SECRET 시크릿이 없습니다. README의 '배포 설정'을 보세요."
+            exit 1
+          fi
+
+      - name: Bump version (수동 실행)
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        run: |
+          npm version "${{ inputs.bump }}" --no-git-tag-version
+          node scripts/sync-version.mjs
+          V=$(node -p "require('./package.json').version")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: release v$V"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: 릴리스 버전 결정
+        run: |
+          MANIFEST=$(node -p "require('./extension/manifest.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+            if [ "${TAG#v}" != "$MANIFEST" ]; then
+              echo "::error::태그($TAG)와 manifest.json 버전($MANIFEST)이 다릅니다. 'npm version'으로 올렸는지 확인하세요."
+              exit 1
+            fi
+          else
+            TAG="v$MANIFEST"
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::$TAG 는 이미 릴리스됐습니다. bump를 patch/minor/major로 다시 실행하세요."
+              exit 1
+            fi
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "release=$TAG channel=$CHANNEL sha=$(git rev-parse --short HEAD)"
+
+      - name: Unit tests
+        run: npm test
+
+      - name: web-ext lint
+        run: npx web-ext lint --source-dir extension --output text $VERBOSE
+
+      - name: Sign on AMO
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          ARGS="--source-dir extension --artifacts-dir dist --channel $CHANNEL"
+          if [ "$CHANNEL" = "listed" ]; then
+            # listed는 사람 리뷰가 끝나야 공개되므로 승인을 기다리지 않고 제출만 한다
+            ARGS="$ARGS --approval-timeout 0"
+          fi
+          npx web-ext sign $ARGS $VERBOSE 2>&1 | tee sign.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Upload sign log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sign-log-${{ github.run_id }}
+          path: sign.log
+          if-no-files-found: ignore
+
+      - name: Upload signed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-${{ env.RELEASE_TAG }}
+          path: dist/*.xpi
+          if-no-files-found: ${{ env.CHANNEL == 'unlisted' && 'error' || 'warn' }}
+
+      - name: GitHub Release
+        run: |
+          shopt -s nullglob
+          FILES=(dist/*.xpi)
+          if [ ${#FILES[@]} -gt 0 ]; then
+            OUT="dist/bucheon-gym-firefox-${RELEASE_TAG}.xpi"
+            cp "${FILES[0]}" "$OUT"
+            gh release create "$RELEASE_TAG" "$OUT" --target "$RELEASE_SHA" --generate-notes
+          else
+            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --generate-notes \
+              --notes "AMO($CHANNEL)에 제출됨. 리뷰 통과 후 AMO에서 자동 업데이트됩니다."
+          fi

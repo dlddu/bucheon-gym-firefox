@@ -1,0 +1,143 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { load, settle, shown } = require("./helpers");
+
+const BEST = ["extension/src/content/common.js", "extension/src/content/best.js"];
+const SSO = ["extension/src/content/common.js", "extension/src/content/sso.js"];
+const CREDS = { credentials: { id: "gymuser", pw: "s3cret!" } };
+
+const clickSpy = (selector, bucket) => (window) =>
+  window.document.addEventListener("click", (e) => { if (e.target.closest(selector)) bucket.push(selector); }, true);
+
+test("시작 화면(로그아웃): 로그인 버튼만 보이고, 누르면 로그인 흐름을 기록", async () => {
+  const { window, document, store } = await load("home_out.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  const btn = document.querySelector("#bgf-home button");
+  assert.equal(btn.textContent, "로그인");
+  assert.ok(shown(window, btn));
+  assert.ok(!shown(window, document.getElementById("header_area")));
+  assert.ok(!shown(window, document.querySelector(".main_visual")));
+  btn.click();
+  await settle(window, 50);
+  assert.equal(store.flow.intent, "login");
+  assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
+});
+
+test("시작 화면(로그인됨): 예약 버튼만 보임", async () => {
+  const { window, document } = await load("home_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  const btn = document.querySelector("#bgf-home button");
+  assert.equal(btn.textContent, "예약");
+  assert.ok(shown(window, btn));
+  assert.ok(!shown(window, document.getElementById("footer_area")));
+});
+
+test("로그인 페이지: [로그인] 버튼으로 왔으면 통합 로그인을 자동 클릭, 비회원 영역은 숨김", async () => {
+  const clicks = [];
+  const { window, document } = await load("login198.html", "https://www.best.or.kr/fmcs/198", {
+    scripts: BEST,
+    storage: { flow: { intent: "login", returnTo: "https://www.best.or.kr/fmcs/1", ts: Date.now() } },
+    before: clickSpy("#ssoLogin", clicks), wait: 2500
+  });
+  assert.deepEqual(clicks, ["#ssoLogin"]);
+  assert.ok(shown(window, document.getElementById("ssoLogin")));
+  assert.ok(!shown(window, document.querySelector(".guest_login")));
+  assert.ok(!shown(window, document.querySelector(".lnb")));
+});
+
+test("로그인 페이지: 직접 들어왔으면(설정 꺼짐) 자동 클릭하지 않음", async () => {
+  const clicks = [];
+  await load("login198.html", "https://www.best.or.kr/fmcs/198", { scripts: BEST, before: clickSpy("#ssoLogin", clicks) });
+  assert.deepEqual(clicks, []);
+});
+
+test("SSO: 저장된 아이디·비밀번호 자동 입력, 기본값은 로그인 버튼 누르지 않음", async () => {
+  const clicks = [];
+  const { window, document } = await load("sso.html", "https://sso.bucheon.go.kr/sso/usr/login", {
+    scripts: SSO, storage: CREDS, before: clickSpy("#loginBtn", clicks)
+  });
+  assert.equal(document.getElementById("userId").value, "gymuser");
+  assert.equal(document.getElementById("userPw").value, "s3cret!");
+  assert.deepEqual(clicks, []);
+  assert.ok(shown(window, document.getElementById("loginForm")));
+  assert.ok(!shown(window, document.querySelector(".footer")));
+});
+
+test("SSO: 자동 로그인 켜면 클릭, 90초 안에 다시 열면 재시도하지 않음", async () => {
+  const clicks = [];
+  const storage = { ...CREDS, settings: { autoSubmit: true } };
+  const first = await load("sso.html", "https://sso.bucheon.go.kr/sso/usr/login", { scripts: SSO, storage, before: clickSpy("#loginBtn", clicks) });
+  assert.deepEqual(clicks, ["#loginBtn"]);
+  assert.ok(first.store.lastAutoSubmit > 0);
+
+  const clicks2 = [];
+  const second = await load("sso.html", "https://sso.bucheon.go.kr/sso/usr/login", {
+    scripts: SSO, storage: { ...storage, lastAutoSubmit: first.store.lastAutoSubmit }, before: clickSpy("#loginBtn", clicks2)
+  });
+  assert.deepEqual(clicks2, []);
+  assert.match(second.document.querySelector(".bgf-toast").textContent, /90초/);
+});
+
+test("SSO: 저장된 정보가 없으면 안내만 표시", async () => {
+  const { document } = await load("sso.html", "https://sso.bucheon.go.kr/sso/usr/login", { scripts: SSO });
+  assert.equal(document.getElementById("userId").value, "");
+  assert.match(document.querySelector(".bgf-toast").textContent, /설정/);
+});
+
+test("예약 화면: 안내문 숨김, 센터·종목 고정 후 조회, 달력·시간표·상품·예약신청만 남김", async () => {
+  const clicks = [];
+  const { window, document } = await load("reserve.html", "https://www.best.or.kr/fmcs/541", {
+    scripts: BEST, before: clickSpy("#btnSearch", clicks), wait: 2500
+  });
+  const vis = (s) => shown(window, document.querySelector(s));
+
+  assert.equal(document.getElementById("sel_center").value, "BCS01");
+  assert.equal(document.getElementById("sel_event").value, "HL");
+  assert.deepEqual(clicks, ["#btnSearch"]);
+
+  // 남는 것
+  assert.ok(vis(".calendar"), "달력");
+  assert.ok(vis("#timeList"), "시간대별 신청");
+  assert.ok(vis("#goodsList"), "상품 선택");
+  assert.ok(vis("#btnReserve"), "예약신청");
+  // 숨는 것
+  for (const s of ["#guide", ".tools", ".search_box", "table.info", ".satisfaction", "#header_area", ".lnb", ".sub_visual", ".location", "#footer_area"]) {
+    assert.ok(!vis(s), `${s} 숨김`);
+  }
+  assert.match(document.querySelector("#bgf-bar strong").textContent, /소사국민체육센터/);
+
+  // 원래 화면 토글
+  const toggle = [...document.querySelectorAll("#bgf-bar button")].find((b) => b.textContent === "원래 화면");
+  toggle.click();
+  assert.ok(vis("#guide"));
+});
+
+test("예약 화면: 30초 안에 다시 열리면(조회가 새로고침하는 경우) 조회를 반복하지 않음", async () => {
+  const clicks = [];
+  const { document } = await load("reserve.html", "https://www.best.or.kr/fmcs/541", {
+    scripts: BEST,
+    sessionStorage: { "bgf-auto-query": String(Date.now()) },
+    before: (w) => {
+      // 이미 고정값이 선택된 상태로 다시 열린 상황
+      w.document.getElementById("sel_center").value = "BCS01";
+      w.document.getElementById("sel_event").value = "HL";
+      clickSpy("#btnSearch", clicks)(w);
+    }
+  });
+  assert.equal(document.getElementById("sel_center").value, "BCS01");
+  assert.deepEqual(clicks, []);
+});
+
+test("예약 화면: 핵심 요소를 못 찾으면 아무것도 숨기지 않음", async () => {
+  const { window, document } = await load("home_out.html", "https://www.best.or.kr/fmcs/541", { scripts: BEST });
+  assert.ok(shown(window, document.getElementById("header_area")));
+  assert.equal(document.querySelectorAll(".bgf-hidden").length, 0);
+});
+
+test("로그인 직후 다른 페이지에 떨어지면 시작 화면으로 복귀", async () => {
+  const { store, navigations } = await load("home_in.html", "https://www.best.or.kr/fmcs/304", {
+    scripts: BEST,
+    storage: { flow: { intent: "login", returnTo: "https://www.best.or.kr/fmcs/1", ts: Date.now() } }
+  });
+  assert.equal(store.flow, null);
+  assert.equal(navigations.length, 1);
+});
