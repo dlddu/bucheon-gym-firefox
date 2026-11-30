@@ -1,5 +1,5 @@
 {
-  "manifest_version": 3,
+  "manifest_version": 2,
   "name": "부천 헬스 예약 도우미",
   "short_name": "부천헬스예약",
   "version": "0.1.0",
@@ -10,7 +10,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "bucheon-gym-firefox@dlddu.github.io",
+      "id": "bucheon-gym-firefox@dlddu",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [
@@ -23,9 +23,7 @@
     }
   },
   "permissions": [
-    "storage"
-  ],
-  "host_permissions": [
+    "storage",
     "https://www.best.or.kr/*",
     "https://best.or.kr/*",
     "https://sso.bucheon.go.kr/*"
@@ -60,7 +58,7 @@
       "all_frames": true
     }
   ],
-  "action": {
+  "browser_action": {
     "default_title": "부천 헬스 예약",
     "default_popup": "src/popup/popup.html",
     "default_icon": "icons/icon.svg"

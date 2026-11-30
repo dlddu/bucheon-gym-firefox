@@ -44,7 +44,7 @@ async function load(fixture, url, { scripts, storage = {}, referrer, sessionStor
   const dom = new JSDOM(read(`test/fixtures/${fixture}`), { url, referrer, runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
   const { window } = dom;
   const style = window.document.createElement("style");
-  style.textContent = read("src/content/cleanup.css");
+  style.textContent = read("extension/src/content/cleanup.css");
   window.document.head.appendChild(style);
   for (const [k, v] of Object.entries(ss)) window.sessionStorage.setItem(k, v);
 

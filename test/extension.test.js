@@ -3,8 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load, settle, shown } = require("./helpers");
 
-const BEST = ["src/content/common.js", "src/content/best.js"];
-const SSO = ["src/content/common.js", "src/content/sso.js"];
+const BEST = ["extension/src/content/common.js", "extension/src/content/best.js"];
+const SSO = ["extension/src/content/common.js", "extension/src/content/sso.js"];
 const CREDS = { credentials: { id: "gymuser", pw: "s3cret!" } };
 
 const clickSpy = (selector, bucket) => (window) =>

@@ -1,8 +1,10 @@
-name: ci
+name: CI
+
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -13,10 +15,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run lint
-      - run: npm run build
+      - name: Unit tests
+        run: npm test
+      - name: web-ext lint
+        run: npx web-ext lint --source-dir extension --output text
+      - name: Build (unsigned)
+        run: npm run build
+      # Nightly/개발용으로 바로 받아 볼 수 있게 서명 전 zip을 남긴다
       - uses: actions/upload-artifact@v4
         with:
-          name: bucheon-gym-firefox
-          path: web-ext-artifacts/*.zip
+          name: unsigned-${{ github.sha }}
+          path: dist/*.zip
+          retention-days: 14

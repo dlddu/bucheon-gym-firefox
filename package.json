@@ -4,13 +4,20 @@
   "private": true,
   "description": "부천도시공사 헬스장 일일이용 예약 도우미 Firefox 확장",
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "lint": "web-ext lint --source-dir . --ignore-files 'test/**' 'node_modules/**' 'package*.json' 'web-ext-artifacts/**'",
-    "build": "web-ext build --source-dir . --overwrite-dest --filename bucheon-gym-firefox-{version}.zip --ignore-files 'test/**' 'node_modules/**' 'package*.json' 'web-ext-artifacts/**' 'README.md' '.github/**'",
-    "start": "web-ext run --source-dir . --start-url https://www.best.or.kr/fmcs/541"
+    "test": "node --test \"test/*.test.js\"",
+    "lint": "web-ext lint --source-dir extension",
+    "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest --filename bucheon-gym-firefox-{version}.zip",
+    "check": "npm test && npm run lint && npm run build",
+    "dev": "web-ext run --source-dir extension --start-url https://www.best.or.kr/fmcs/1",
+    "dev:android": "web-ext run --source-dir extension --target firefox-android --firefox-apk org.mozilla.firefox --start-url https://www.best.or.kr/fmcs/1",
+    "logcat": "adb logcat -v time GeckoConsole:V *:S",
+    "version": "node scripts/sync-version.mjs && git add extension/manifest.json",
+    "release": "npm version patch && git push --follow-tags",
+    "release:minor": "npm version minor && git push --follow-tags"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
     "web-ext": "^10.8.0"
-  }
+  },
+  "license": "MIT"
 }

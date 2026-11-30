@@ -19,18 +19,33 @@
 
 ## 설치
 
-### 바로 써 보기 (임시 설치, Firefox를 끄면 사라짐)
-1. `about:debugging#/runtime/this-firefox` 열기
-2. **임시 부가 기능 로드** → 이 레포의 `manifest.json` 선택
+### 폰(Firefox for Android)
+1. [Releases](https://github.com/dlddu/bucheon-gym-firefox/releases)에서 최신 `.xpi`를 폰에 다운로드
+2. Firefox 설정 → **Firefox 정보** → Firefox 로고를 빠르게 5번 탭 (숨은 메뉴 활성화)
+3. 설정으로 돌아가 **파일에서 확장 기능 설치** → 받은 `.xpi` 선택 → **추가**
 
-### 계속 쓰기 (서명된 설치 파일)
-일반 Firefox는 서명된 확장만 계속 설치해 둘 수 있습니다. [addons.mozilla.org 개발자 허브](https://addons.mozilla.org/developers/)에서 "직접 배포(unlisted)"로 올리면 공개되지 않고 서명만 받을 수 있습니다.
+업데이트도 같은 방법으로 새 `.xpi`를 설치하면 됩니다. GitHub에서 xpi를 바로 누르면 "열 앱 없음"이 뜨므로 꼭 Firefox 안에서 파일로 설치하세요.
 
-```sh
-npm ci
-npm run build          # web-ext-artifacts/bucheon-gym-firefox-<버전>.zip
-# 또는 API 키가 있으면: npx web-ext sign --channel=unlisted --api-key=... --api-secret=...
-```
+### PC 임시 설치 (Firefox를 끄면 사라짐)
+`about:debugging#/runtime/this-firefox` → **임시 부가 기능 로드** → `extension/manifest.json` 선택
+
+## 배포 (자동)
+
+### 최초 1회 설정
+GitHub 레포 → Settings → Secrets and variables → Actions:
+- Secrets: `AMO_JWT_ISSUER`, `AMO_JWT_SECRET` — samsung-video-handoff 에 넣은 것과 같은 [AMO API 키](https://addons.mozilla.org/developers/addon/api/key/)를 쓰면 됩니다(키는 계정 단위).
+- Variables(선택): `AMO_CHANNEL` = `unlisted`(기본) 또는 `listed`
+
+`extension/manifest.json`의 `gecko.id`(`bucheon-gym-firefox@dlddu`)는 첫 릴리스 후 바꾸지 마세요. 바꾸면 AMO에서 다른 확장으로 취급됩니다.
+
+### 릴리스
+**폰에서도 가능:** Actions → **Release** → **Run workflow**에서 `bump`를 고르고 실행합니다.
+- `patch`/`minor`/`major`: 버전을 올려 main에 커밋한 뒤 그 버전으로 릴리스
+- `none`: 현재 manifest 버전 그대로 릴리스 (첫 릴리스 `v0.1.0` 때)
+
+**PC에서:** `npm run release`(patch) / `npm run release:minor` → 태그 push
+
+워크플로는 테스트 → lint → AMO 서명(unlisted) → GitHub Release(`.xpi` 첨부) 순서로 진행합니다. 서명이 실패하면 `sign.log`가 아티팩트로 올라오고, `verbose`를 켜고 다시 실행하면 자세한 로그를 볼 수 있습니다.
 
 ## 설정
 툴바 아이콘을 누른 뒤 **설정**으로 들어갑니다.
@@ -44,10 +59,20 @@ npm run build          # web-ext-artifacts/bucheon-gym-firefox-<버전>.zip
 
 ```sh
 npm ci
-npm test       # jsdom 으로 만든 모형 페이지에서 동작 검증
-npm run lint   # web-ext lint
-npm start      # 임시 프로필로 Firefox 실행
+npm run check   # 테스트(jsdom 모형 페이지) + web-ext lint + 빌드
+npm run dev     # 데스크톱 Firefox에서 실행(파일 저장 시 자동 리로드)
+WEB_EXT_ADB_DEVICE=<기기ID> npm run dev:android   # USB로 연결한 폰 Firefox에서 실행
+npm run logcat  # 폰 Firefox 콘솔 로그
 ```
+
+```
+extension/            확장 본체 (manifest.json, src/content|options|popup, icons)
+test/                 jsdom 테스트와 모형 페이지(fixtures)
+scripts/              sync-version.mjs (npm version → manifest 버전 동기화)
+.github/workflows/    ci.yml(PR/main 검사), release.yml(수동 실행·태그 → 서명·릴리스)
+```
+
+MV2를 쓰는 이유: MV3에서는 사이트 권한이 설치 후 사용자 허용으로 바뀌어 Android에서 동작 확인이 번거롭습니다.
 
 ### 동작 원리
 이 확장은 사이트의 id나 class 이름에 기대지 않습니다. 텍스트와 구조로 핵심 요소를 찾습니다.
