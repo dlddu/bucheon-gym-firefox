@@ -9,6 +9,7 @@
   async function main() {
     const state = await B.getState();
     const r = await B.autoLogin(document, state);
+    B.trace("sso", { status: r.status, form: r.fields ? B.shortName(r.fields.form || r.fields.scope) : null });
     if (r.status === "no-form" || (r.status === "disabled" && !B.findLoginFields(document))) return;
 
     const fields = r.fields || B.findLoginFields(document);
@@ -25,5 +26,17 @@
     if (r.status === "no-submit") B.toast(document, "로그인 버튼을 찾지 못했습니다. 직접 눌러 주세요.");
   }
 
-  main().catch((e) => B.log("오류", e));
+  main().catch((e) => { B.log("오류", e); B.trace("error", String((e && e.stack) || e).slice(0, 600)); });
+
+  // 진단 리포트: 로그인 칸을 어떻게 찾았는지(값은 넣지 않음)
+  B.registerDiag(() => {
+    const f = B.findLoginFields(document);
+    const name = (el) => el && { el: B.shortName(el), name: el.name || null, type: el.type };
+    return {
+      sso: {
+        passwordInputs: document.querySelectorAll('input[type="password"]').length,
+        fields: f ? { form: B.shortName(f.form || f.scope), id: name(f.id), pw: name(f.pw), submit: B.describe(B.findSubmit(f)) } : null
+      }
+    };
+  });
 })();

@@ -28,7 +28,8 @@ function mockBrowser(initial = {}) {
           async remove(k) { delete store[k]; }
         },
         onChanged: { addListener: (fn) => listeners.push(fn) }
-      }
+      },
+      runtime: { getManifest: () => ({ version: "test" }), onMessage: { addListener: () => {} } }
     }
   };
 }
