@@ -23,3 +23,6 @@ button.danger { background: var(--danger); }
 #status { min-height: 1.5em; font-weight: 600; }
 body.popup { width: 260px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
 body.popup button { width: 100%; }
+body.popup .update { margin-top: 8px; padding-top: 8px; border-top: 1px solid #8c959f55; display: flex; flex-direction: column; gap: 4px; }
+body.popup .update .hint { margin: 2px 0; }
+[hidden] { display: none !important; }
