@@ -15,7 +15,11 @@ async function openPopup({ installed, latestTag, ok = true }) {
   window.browser = {
     storage: { local: { get: async () => ({}), set: async () => {} } },
     runtime: { getManifest: () => ({ version: installed }), openOptionsPage: async () => {} },
-    tabs: { create: async (o) => opened.push(o.url) }
+    tabs: {
+      create: async (o) => opened.push(o.url),
+      query: async () => [{ id: 7, active: true }],
+      sendMessage: async (id, msg) => (msg.type === "bgf-report" ? { report: "bucheon-gym-firefox", tab: id, page: { home: {} }, log: [] } : null)
+    }
   };
   window.fetch = async (url) => {
     fetched.push(url);
@@ -65,5 +69,15 @@ test("팝업: 확인 실패 시 이유 표시", async () => {
   $("check-update").click();
   await settle(window, 50);
   assert.match($("update-state").textContent, /확인하지 못했어요: HTTP 403/);
+  window.close();
+});
+
+test("팝업: 리포트 만들기 → 사이트 탭의 진단을 받아 보여줌", async () => {
+  const { window, $ } = await openPopup({ installed: "0.1.6", latestTag: "v0.1.6" });
+  $("make-report").click();
+  await settle(window, 50);
+  const r = JSON.parse($("report-text").value);
+  assert.equal(r.tab, 7);
+  assert.ok(!$("copy-report").hidden);
   window.close();
 });

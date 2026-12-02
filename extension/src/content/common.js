@@ -181,6 +181,7 @@
       return b;
     };
     buttons.forEach((b) => add(b.label, b.onClick));
+    add("리포트", () => { trace("report-open"); showReport(doc); });
     const toggle = add("", () => {
       const on = !doc.documentElement.classList.contains("bgf-on");
       setCleanup(doc, on);
@@ -290,6 +291,171 @@
     return { status: how ? "submitted" : "no-submit", fields };
   }
 
+  // ---------- 진단: 동작 기록(로그) + 페이지 리포트 ----------
+  // 폰에서 원인을 보려고: 확장이 무엇을 찾고 무엇을 했는지 storage.local 에 최근 DEBUG_MAX 개를 남기고,
+  // 아래 바의 [리포트] 로 현재 페이지 진단 + 기록을 JSON 으로 꺼낸다. 비밀번호·입력값은 넣지 않는다.
+  const DEBUG_KEY = "debugLog";
+  const DEBUG_MAX = 300;
+  let pendingTrace = [];
+  let traceTimer = 0;
+
+  async function flushTrace() {
+    if (!pendingTrace.length) return;
+    const add = pendingTrace.splice(0);
+    try {
+      const cur = (await api.storage.local.get(DEBUG_KEY))[DEBUG_KEY];
+      await api.storage.local.set({ [DEBUG_KEY]: (Array.isArray(cur) ? cur : []).concat(add).slice(-DEBUG_MAX) });
+    } catch (e) {
+      console.debug("[부천헬스] 기록 저장 실패", e);
+    }
+  }
+
+  function trace(type, data) {
+    const entry = { t: new Date().toISOString(), p: location.host + location.pathname, type, data: data === undefined ? null : data };
+    console.debug("[부천헬스]", type, data);
+    pendingTrace.push(entry);
+    clearTimeout(traceTimer);
+    traceTimer = setTimeout(flushTrace, 200);
+    return entry;
+  }
+
+  /** 페이지를 떠나기 직전처럼 바로 저장해야 할 때 */
+  async function traceNow(type, data) {
+    trace(type, data);
+    clearTimeout(traceTimer);
+    await flushTrace();
+  }
+
+  const shortName = (n) => !n || !n.tagName ? String(n) :
+    n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") +
+    (typeof n.className === "string" && n.className.trim() ? "." + n.className.trim().split(/\s+/).slice(0, 5).join(".") : "");
+  // 입력값·원래 글자 보관 속성은 빼고, 공백을 줄인다
+  const cleanHtml = (h) => String(h || "").replace(/\s(value|data-bgf-orig)="[^"]*"/gi, "").replace(/\s+/g, " ");
+
+  /** 요소 하나를 진단용으로 요약 */
+  function describe(el) {
+    if (!el || !el.getBoundingClientRect) return null;
+    const win = el.ownerDocument.defaultView;
+    const r = el.getBoundingClientRect();
+    const cs = win.getComputedStyle(el);
+    const transformed = [];
+    for (let n = el.parentElement; n && n !== el.ownerDocument.documentElement && transformed.length < 3; n = n.parentElement) {
+      const c = win.getComputedStyle(n);
+      if (c.transform && c.transform !== "none") transformed.push(shortName(n));
+    }
+    return {
+      el: shortName(el),
+      text: norm(el.textContent).slice(0, 60),
+      href: el.getAttribute("href"),
+      onclick: el.getAttribute("onclick") ? el.getAttribute("onclick").slice(0, 120) : null,
+      rect: [r.x, r.y, r.width, r.height].map((v) => Math.round(v)),
+      style: `${cs.display}/${cs.visibility}/op${cs.opacity}/${cs.position}`,
+      transformedAncestors: transformed,
+      html: cleanHtml(el.outerHTML).slice(0, 400)
+    };
+  }
+
+  const diags = [];
+  /** 페이지별 진단 함수 등록 — 리포트를 만들 때 호출된다 */
+  function registerDiag(fn) { diags.push(fn); }
+
+  async function buildReport() {
+    await flushTrace();
+    let state = null;
+    try { state = await getState(); } catch (e) { /* 무시 */ }
+    const logs = (await api.storage.local.get(DEBUG_KEY))[DEBUG_KEY];
+    const page = {};
+    for (const fn of diags) {
+      try { Object.assign(page, await fn()); } catch (e) { page.diagError = String((e && e.stack) || e).slice(0, 600); }
+    }
+    let version = "?";
+    try { version = api.runtime.getManifest().version; } catch (e) { /* 무시 */ }
+    return {
+      report: "bucheon-gym-firefox",
+      version,
+      at: new Date().toISOString(),
+      url: location.origin + location.pathname + location.hash, // 쿼리 문자열은 넣지 않음
+      referrer: document.referrer ? document.referrer.split("?")[0] : "",
+      ua: navigator.userAgent,
+      viewport: [window.innerWidth, window.innerHeight, window.devicePixelRatio],
+      htmlClass: document.documentElement.className,
+      bodyClass: document.body ? document.body.className : "",
+      loggedIn: isLoggedIn(document),
+      settings: state && state.settings,
+      credentialsSaved: !!(state && state.credentials && state.credentials.id),
+      page,
+      log: Array.isArray(logs) ? logs.slice(-150) : []
+    };
+  }
+
+  // 툴바 팝업의 [리포트 만들기] 가 현재 탭에 요청한다(최상위 프레임만 응답)
+  try {
+    if (window.top === window && api.runtime && api.runtime.onMessage) {
+      api.runtime.onMessage.addListener((msg) => {
+        if (msg && msg.type === "bgf-report") return buildReport();
+        return undefined;
+      });
+    }
+  } catch (e) { /* 테스트 환경 등 */ }
+
+  function download(doc, name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = doc.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.className = "bgf-ui";
+    doc.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
+  }
+
+  async function copyText(doc, text, textarea) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      if (!textarea) return false;
+      textarea.focus();
+      textarea.select();
+      try { return doc.execCommand("copy"); } catch (e2) { return false; }
+    }
+  }
+
+  /** 리포트 창: 내용 보기 + 복사 + 파일로 저장 + 기록 지우기 */
+  async function showReport(doc) {
+    const old = doc.getElementById("bgf-report");
+    if (old) old.remove();
+    const text = JSON.stringify(await buildReport(), null, 1);
+    const box = doc.createElement("div");
+    box.id = "bgf-report";
+    box.className = "bgf-ui";
+    const panel = doc.createElement("div");
+    panel.className = "bgf-report-panel";
+    const title = doc.createElement("strong");
+    title.textContent = `진단 리포트 (${Math.round(text.length / 1024)}KB) — 복사해서 채팅에 붙이거나 파일로 첨부하세요`;
+    const ta = doc.createElement("textarea");
+    ta.readOnly = true;
+    ta.value = text;
+    const row = doc.createElement("div");
+    row.className = "bgf-report-row";
+    const btn = (label, fn) => {
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      row.appendChild(b);
+      return b;
+    };
+    btn("복사", async () => toast(doc, (await copyText(doc, text, ta)) ? "복사했어요." : "복사하지 못했어요. 글자를 길게 눌러 전체 선택 후 복사하세요."));
+    btn("파일로 저장", () => download(doc, `bucheon-gym-report-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, text));
+    btn("기록 지우기", async () => { await api.storage.local.remove(DEBUG_KEY); toast(doc, "동작 기록을 지웠어요."); });
+    btn("닫기", () => box.remove());
+    panel.append(title, ta, row);
+    box.appendChild(panel);
+    doc.body.appendChild(box);
+    return text;
+  }
+
   function toast(doc, text) {
     const el = doc.createElement("div");
     el.className = "bgf-ui bgf-toast";
@@ -304,6 +470,7 @@
     norm, compact, labelOf, findClickables, findByText, isShown, lowestCommonAncestor, closestWith,
     isolate, setCleanup, mountBar,
     findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
-    autoLogin, toast
+    autoLogin, toast,
+    trace, traceNow, describe, shortName, registerDiag, buildReport, showReport
   };
 })();

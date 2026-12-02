@@ -268,3 +268,42 @@ test("로그인 직후 다른 페이지에 떨어지면 시작 화면으로 복�
   assert.equal(store.flow, null);
   assert.equal(navigations.length, 1);
 });
+
+test("진단: 동작 기록이 storage 에 쌓이고, 예약을 누르면 누른 요소가 기록됨", async () => {
+  const { window, document, store } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  document.getElementById("bodyDaily").addEventListener("click", (e) => e.preventDefault());
+  document.getElementById("bgf-reserve").click();
+  await settle(window, 400);
+  const types = store.debugLog.map((e) => e.type);
+  assert.ok(types.includes("page") && types.includes("home"), types.join(","));
+  const click = store.debugLog.find((e) => e.type === "reserve-click");
+  assert.ok(click, "reserve-click 기록");
+  assert.match(click.data.chosen.el, /a#bodyDaily/);
+  assert.equal(click.data.chosen.href, "/fmcs/541");
+  assert.ok(click.data.chosen.html.includes("일일입장(1회)"));
+});
+
+test("진단: 리포트 버튼 → 페이지 진단 + 기록, 비밀번호는 넣지 않음", async () => {
+  const { window, document } = await load("sso.html", "https://sso.bucheon.go.kr/sso/usr/login", { scripts: SSO, storage: CREDS });
+  const btn = [...document.querySelectorAll("#bgf-bar button")].find((b) => b.textContent === "리포트");
+  assert.ok(btn, "바에 리포트 버튼");
+  btn.click();
+  await settle(window, 300);
+  const text = document.querySelector("#bgf-report textarea").value;
+  assert.ok(!text.includes("s3cret!"), "비밀번호 없음");
+  assert.ok(!text.includes("gymuser"), "아이디 값도 없음");
+  const r = JSON.parse(text);
+  assert.equal(r.report, "bucheon-gym-firefox");
+  assert.equal(r.credentialsSaved, true);
+  assert.equal(r.page.sso.fields.pw.el, "input#userPw");
+  assert.ok(r.log.some((e) => e.type === "sso"));
+});
+
+test("진단: 홈 리포트에 일일입장 후보와 고른 요소가 들어감", async () => {
+  const { window, document } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  const r = await window.BGF.buildReport();
+  assert.match(r.page.home.dailyChosen.el, /a#bodyDaily/);
+  assert.ok(r.page.home.dailyCandidates.length >= 2, "본문·메뉴 후보 모두");
+  assert.ok(r.page.home.dailyCandidates.some((c) => c.inMenu === false));
+  assert.ok(r.url.endsWith("/fmcs/1"));
+});

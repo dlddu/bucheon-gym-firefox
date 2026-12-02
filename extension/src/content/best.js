@@ -136,10 +136,15 @@
 
     // 로그인 상태: 메뉴는 감추고 가운데 "예약" 하나. 누르면 본문의 진짜 일일입장(1회)을 누른다(못 찾으면 예약 화면으로 이동)
     if (loggedIn) {
-      proxyButton("bgf-reserve", "예약", () => {
+      proxyButton("bgf-reserve", "예약", async () => {
         const daily = dailyEntry(document);
+        await B.traceNow("reserve-click", { chosen: B.describe(daily) });
         if (daily) daily.click(); else location.href = RESERVE_PATH;
+        B.trace("reserve-clicked", { via: daily ? "click" : "location" });
+        // 이동이 일어났는지: 1.5초 뒤에도 이 페이지면 기록(이동했다면 다음 페이지의 page 기록이 남는다)
+        setTimeout(() => B.traceNow("reserve-after", { stillHere: location.pathname + location.hash }), 1500);
       });
+      B.trace("home", { loggedIn: true, dailyFound: !!dailyEntry(document) });
       document.documentElement.classList.add("bgf-spot");
       B.setCleanup(document, true);
       B.mountBar(document, { title: "부천 헬스 예약 · 로그인됨" });
@@ -149,6 +154,7 @@
     const menus = menuButtons(document).filter(rendered);
     if (!menus.length) {
       B.log("메뉴 버튼을 찾지 못해 확장 버튼으로 대신합니다.");
+      B.trace("home", { loggedIn: false, menuButtons: 0, fallback: true });
       return homeFallback(loggedIn);
     }
 
@@ -174,12 +180,14 @@
     const proxy = { el: null, target: null };
     proxy.el = proxyButton("bgf-login2", "로그인 2", async () => {
       const t = proxy.target;
+      await B.traceNow("login2-click", { target: B.describe(t) });
       if (!t) return;
       await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
       t.click();
     });
     proxy.el.hidden = true;
 
+    let lastOpen = null;
     const update = () => {
       const menusNow = menuButtons(document).filter(visibleNow);
       const want = new Set(menusNow);
@@ -205,6 +213,10 @@
       // 화면이 아니라 패널 기준으로 놓인다(왼쪽 위로 밀려 잘림). 그래서 화면(body)에 대리 버튼을 두고,
       // 누르면 사이트의 진짜 로그인 링크를 누른다.
       const login2 = !loggedIn && open ? links[0] || null : null;
+      if (open !== lastOpen) {
+        lastOpen = open;
+        B.trace("menu", { open, menuButtons: menusNow.map(B.shortName), login2: login2 && B.shortName(login2) });
+      }
       proxy.target = login2;
       if (proxy.el.hidden !== !login2) proxy.el.hidden = !login2;
       if (login2) want.delete(login2); // 원래 자리의 작은 로그인은 숨김(대리 버튼과 중복)
@@ -219,6 +231,7 @@
 
     document.documentElement.classList.add("bgf-spot");
     B.setCleanup(document, true);
+    B.trace("home", { loggedIn: false, menuButtons: menus.map(B.shortName), initialTargets: initial.size });
     update();
 
     // 메뉴 열고 닫기는 사이트가 처리 → DOM/스타일 변화, 클릭, 스크롤 때 다시 계산
@@ -281,6 +294,7 @@
   async function onLoginPage(state) {
     if (B.isLoggedIn(document)) return;
     const { keep, links, scope } = loginKeep(document);
+    B.trace("login-page", { links: links.map(B.shortName), keep: keep.map(B.shortName) });
     if (state.settings.cleanup && keep.length) {
       if (B.isolate(keep, { root: scope })) document.body.classList.add("bgf-vbody"); // 카드를 화면 세로 가운데로
       B.setCleanup(document, true);
@@ -422,6 +436,7 @@
       r = reserveKeep(document);
     }
 
+    B.trace("reserve-page", { keep: r.keep.length, select: B.shortName(r.select), query: B.shortName(r.query) });
     const buttons = [];
     if (!B.isLoggedIn(document)) {
       buttons.push({
@@ -461,6 +476,7 @@
 
     if (fixed) {
       const res = await presetSelection(document, state.settings, r);
+      B.trace("preset", res);
       if (res.ok) {
         // 고정했으니 선택 상자는 숨김 (원래 화면 버튼으로 다시 볼 수 있음)
         presetOk = true;
@@ -481,12 +497,21 @@
     if (!B.isLoggedIn(document)) return false;
     await B.setLocal({ flow: null });
     state.flow = null;
-    if (settings.returnAfterLogin && location.href !== flow.returnTo) { location.href = flow.returnTo; return true; }
+    if (settings.returnAfterLogin && location.href !== flow.returnTo) {
+      await B.traceNow("return-after-login", { to: flow.returnTo.split("?")[0] });
+      location.href = flow.returnTo;
+      return true;
+    }
     return false;
   }
 
   async function main() {
     const state = await B.getState();
+    B.trace("page", {
+      path, loggedIn: B.isLoggedIn(document), cleanup: state.settings.cleanup,
+      flow: state.flow ? { intent: state.flow.intent, ageSec: Math.round((Date.now() - (state.flow.ts || 0)) / 1000) } : null,
+      referrer: document.referrer ? document.referrer.split("?")[0] : ""
+    });
     if (path === RESERVE_PATH) return onReservePage(state);
     if (await returnIfLoggedIn(state)) return;
     if (path === HOME_PATH) return onHomePage(state);
@@ -501,7 +526,51 @@
     }
   });
 
-  main().catch((e) => B.log("오류", e));
+  main().catch((e) => { B.log("오류", e); B.trace("error", String((e && e.stack) || e).slice(0, 600)); });
+
+  // ---------------- 진단 리포트: 페이지별로 확장이 보고 있는 것 ----------------
+  const diagEl = (el) => el && Object.assign(B.describe(el), {
+    laidOut: laidOut(el), rendered: rendered(el), inMenu: !!el.closest("nav, .menu_topmenu, #gnb, .gnb")
+  });
+  B.registerDiag(() => {
+    if (path === HOME_PATH) {
+      const all = [...document.querySelectorAll("a, button, [onclick]")].filter((el) => !el.closest(".bgf-ui"));
+      return {
+        home: {
+          menuButtons: menuButtons(document).slice(0, 6).map(diagEl),
+          loginLinks: targetLinks(document, false).slice(0, 6).map(diagEl),
+          reserveLinks: targetLinks(document, true).slice(0, 6).map(diagEl),
+          dailyCandidates: all.filter((el) => /일일입장|일일이용/.test(el.textContent || "") ||
+            /fmcs\/541/.test(el.getAttribute("href") || "")).slice(0, 12).map(diagEl),
+          dailyChosen: diagEl(dailyEntry(document)),
+          proxies: [...document.querySelectorAll(".bgf-proxy")].map((el) => ({ id: el.id, hidden: el.hidden, text: el.textContent }))
+        }
+      };
+    }
+    if (path === LOGIN_PATH) {
+      const { keep, links } = loginKeep(document);
+      return { login: { links: links.map(diagEl), keep: keep.map(B.shortName) } };
+    }
+    if (path === RESERVE_PATH) {
+      const r = reserveKeep(document);
+      const sec = document.getElementById("reservationSection");
+      return {
+        reserve: {
+          keep: r.keep.length,
+          actions: r.keep.filter((k) => k.classList.contains("bgf-action")).map((a) => B.labelOf(a)),
+          select: B.shortName(r.select), query: diagEl(r.query),
+          selected: [...document.querySelectorAll(".drop_box li.on, .drop_box a.on")].map((el) => B.norm(el.textContent).slice(0, 30)),
+          tables: [...r.scope.querySelectorAll("table")].slice(0, 10).map((t) => ({
+            el: B.shortName(t), shown: B.isShown(t), text: B.compact(t.textContent).slice(0, 60)
+          })),
+          timeRadios: document.querySelectorAll("#resveList input[type=radio]").length,
+          reservationSection: sec ? getComputedStyle(sec).display : null,
+          hiddenTop: [...r.scope.querySelectorAll(":scope > * > .bgf-hidden, :scope > .bgf-hidden")].slice(0, 15).map(B.shortName)
+        }
+      };
+    }
+    return {};
+  });
 
   // 테스트용 노출
   globalThis.BGF_BEST = { reserveKeep, loginKeep, chooseOption, menuButtons, targetLinks, laidOut, rendered, main };

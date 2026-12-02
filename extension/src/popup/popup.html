@@ -18,6 +18,14 @@
     <button id="get-update" type="button" hidden>설치 파일 받기</button>
     <p id="update-howto" class="hint" hidden>받은 파일을 Firefox 설정 → 부가 기능(확장 기능) → <b>파일에서 확장 기능 설치</b>로 설치하세요. 하루에 한 번 자동 업데이트도 됩니다.</p>
   </section>
+  <section class="update">
+    <button id="make-report" type="button" class="secondary">리포트 만들기</button>
+    <p class="hint">부천도시공사·통합로그인 탭의 진단과 동작 기록을 모읍니다. 페이지 아래 바의 <b>리포트</b>와 같아요.</p>
+    <textarea id="report-text" readonly hidden></textarea>
+    <button id="copy-report" type="button" hidden>복사</button>
+    <button id="save-report" type="button" class="secondary" hidden>파일로 저장</button>
+    <p id="report-state" class="hint"></p>
+  </section>
   <script src="popup.js"></script>
 </body>
 </html>

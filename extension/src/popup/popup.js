@@ -83,6 +83,63 @@ document.getElementById("get-update").addEventListener("click", async () => {
   if (latestXpi) await api.tabs.create({ url: latestXpi });
 });
 
+// ---------- 리포트 만들기 ----------
+// 사이트 탭의 content script 에 진단을 요청하고(권한 추가 없이 host 권한으로 탭을 찾음),
+// 응답이 없으면 저장된 동작 기록만이라도 모은다.
+const SITE_TABS = ["https://www.best.or.kr/*", "https://best.or.kr/*", "https://sso.bucheon.go.kr/*"];
+let reportText = "";
+
+document.getElementById("make-report").addEventListener("click", async () => {
+  const state = document.getElementById("report-state");
+  state.textContent = "만드는 중…";
+  let report = null;
+  let why = "";
+  try {
+    const tabs = await api.tabs.query({ url: SITE_TABS });
+    tabs.sort((a, b) => (Number(b.active) - Number(a.active)) || ((b.lastAccessed || 0) - (a.lastAccessed || 0)));
+    if (tabs[0]) report = await api.tabs.sendMessage(tabs[0].id, { type: "bgf-report" });
+    else why = "열린 부천도시공사/통합로그인 탭이 없음";
+  } catch (e) {
+    why = String((e && e.message) || e);
+  }
+  if (!report) {
+    const { debugLog } = await api.storage.local.get("debugLog");
+    report = { report: "bucheon-gym-firefox", version: current, at: new Date().toISOString(), page: null, note: `페이지 진단 없음: ${why}`, log: debugLog || [] };
+  }
+  reportText = JSON.stringify(report, null, 1);
+  const ta = document.getElementById("report-text");
+  ta.value = reportText;
+  ta.hidden = false;
+  document.getElementById("copy-report").hidden = false;
+  document.getElementById("save-report").hidden = false;
+  state.textContent = `${Math.round(reportText.length / 1024)}KB — 복사해서 채팅에 붙이거나 파일로 첨부하세요.`;
+});
+
+document.getElementById("copy-report").addEventListener("click", async () => {
+  const state = document.getElementById("report-state");
+  try {
+    await navigator.clipboard.writeText(reportText);
+    state.textContent = "복사했어요.";
+  } catch (e) {
+    const ta = document.getElementById("report-text");
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e2) { /* 무시 */ }
+    state.textContent = ok ? "복사했어요." : "복사하지 못했어요. 글자를 길게 눌러 전체 선택 후 복사하세요.";
+  }
+});
+
+document.getElementById("save-report").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([reportText], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `bucheon-gym-report-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
+});
+
 globalThis.BGF_POPUP = { compareVersions };
 
 load();
