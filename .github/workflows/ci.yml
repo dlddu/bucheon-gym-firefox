@@ -18,7 +18,7 @@ jobs:
       - name: Unit tests
         run: npm test
       - name: web-ext lint
-        run: npx web-ext lint --source-dir extension --output text
+        run: npx web-ext lint --self-hosted --source-dir extension --output text
       - name: Build (unsigned)
         run: npm run build
       # Nightly/개발용으로 바로 받아 볼 수 있게 서명 전 zip을 남긴다

@@ -5,7 +5,7 @@
   "description": "부천도시공사 헬스장 일일이용 예약 도우미 Firefox 확장",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "lint": "web-ext lint --source-dir extension",
+    "lint": "web-ext lint --self-hosted --source-dir extension",
     "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest --filename bucheon-gym-firefox-{version}.zip",
     "check": "npm test && npm run lint && npm run build",
     "dev": "web-ext run --source-dir extension --start-url https://www.best.or.kr/fmcs/1",

@@ -93,7 +93,7 @@ jobs:
         run: npm test
 
       - name: web-ext lint
-        run: npx web-ext lint --source-dir extension --output text $VERBOSE
+        run: npx web-ext lint --self-hosted --source-dir extension --output text $VERBOSE
 
       - name: Sign on AMO
         env:
@@ -130,7 +130,17 @@ jobs:
           if [ ${#FILES[@]} -gt 0 ]; then
             OUT="dist/bucheon-gym-firefox-${RELEASE_TAG}.xpi"
             cp "${FILES[0]}" "$OUT"
-            gh release create "$RELEASE_TAG" "$OUT" --target "$RELEASE_SHA" --generate-notes
+            # 자동 업데이트: manifest 의 update_url(releases/latest/download/updates.json)이 이 파일을 읽는다
+            node -e '
+              const m = require("./extension/manifest.json");
+              const id = m.browser_specific_settings.gecko.id;
+              const tag = process.env.RELEASE_TAG;
+              const link = `https://github.com/${process.env.GITHUB_REPOSITORY}/releases/download/${tag}/bucheon-gym-firefox-${tag}.xpi`;
+              const out = { addons: { [id]: { updates: [{ version: m.version, update_link: link }] } } };
+              require("fs").writeFileSync("dist/updates.json", JSON.stringify(out, null, 2));
+              console.log(JSON.stringify(out));
+            '
+            gh release create "$RELEASE_TAG" "$OUT" dist/updates.json --target "$RELEASE_SHA" --generate-notes
           else
             gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --generate-notes \
               --notes "AMO($CHANNEL)에 제출됨. 리뷰 통과 후 AMO에서 자동 업데이트됩니다."

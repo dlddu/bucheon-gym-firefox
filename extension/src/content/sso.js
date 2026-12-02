@@ -15,7 +15,7 @@
     if (fields && state.settings.cleanup && window.top === window) {
       // 폼만 남기면 보안 프로그램 선택 같은 필수 안내가 빠질 수 있어 폼을 감싼 상자까지 남김
       const box = B.closestWith(fields.form || fields.scope, (n) => n.parentElement && n.parentElement.children.length > 1, 3) || fields.form || fields.scope;
-      B.isolate([box]);
+      if (B.isolate([box])) document.body.classList.add("bgf-vbody"); // 로그인 칸을 화면 세로 가운데로
       B.setCleanup(document, true);
       B.mountBar(document, { title: "부천 헬스 예약 · 통합 로그인" });
     }
