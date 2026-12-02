@@ -7,6 +7,7 @@
   if (!B) return;
 
   async function main() {
+    if (window.top === window) B.watchTaps(document);
     const state = await B.getState();
     const r = await B.autoLogin(document, state);
     B.trace("sso", { status: r.status, form: r.fields ? B.shortName(r.fields.form || r.fields.scope) : null });

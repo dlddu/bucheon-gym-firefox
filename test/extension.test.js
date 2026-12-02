@@ -307,3 +307,18 @@ test("진단: 홈 리포트에 일일입장 후보와 고른 요소가 들어감
   assert.ok(r.page.home.dailyCandidates.some((c) => c.inMenu === false));
   assert.ok(r.url.endsWith("/fmcs/1"));
 });
+
+test("진단: 터치/클릭이 어느 요소로 갔는지 기록, 리포트에 예약 버튼 위치", async () => {
+  const { window, document, store } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  document.getElementById("bodyDaily").addEventListener("click", (e) => e.preventDefault());
+  document.getElementById("bgf-reserve").dispatchEvent(new window.MouseEvent("click", { bubbles: true, clientX: 10, clientY: 20 }));
+  await settle(window, 400);
+  const taps = store.debugLog.filter((e) => e.type === "tap");
+  assert.ok(taps.some((e) => e.data.phase === "capture" && e.data.target === "button#bgf-reserve.bgf-ui.bgf-proxy"), JSON.stringify(taps));
+  assert.ok(taps.some((e) => e.data.phase === "bubble"), "클릭이 document 끝까지 전달됨");
+  const r = await window.BGF.buildReport();
+  const p = r.page.home.proxies[0];
+  assert.equal(p.id, "bgf-reserve");
+  assert.ok(Array.isArray(p.center));
+  assert.ok("topAtCenter" in p);
+});
