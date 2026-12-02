@@ -133,6 +133,20 @@
     const setClass = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
     const setText = (el, text) => { if (el.dataset.bgfText !== text) el.dataset.bgfText = text; };
 
+    const proxy = { el: document.createElement("button"), target: null };
+    proxy.el.type = "button";
+    proxy.el.id = "bgf-login2";
+    proxy.el.className = "bgf-ui bgf-proxy";
+    proxy.el.textContent = "로그인 2";
+    proxy.el.hidden = true;
+    proxy.el.addEventListener("click", async () => {
+      const t = proxy.target;
+      if (!t) return;
+      await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
+      t.click();
+    });
+    document.body.appendChild(proxy.el);
+
     const update = () => {
       const menusNow = menuButtons(document).filter(visibleNow);
       const want = new Set(menusNow);
@@ -153,11 +167,16 @@
         setClass(m, "bgf-center", !open);
         setClass(m, "bgf-back", open);
       });
-      // 메뉴 안의 로그인(로그인 2): 메뉴가 열려 있으면 가운데 큰 버튼 "로그인 2"
-      const center2 = new Set(!loggedIn && open ? links : []);
-      center2.forEach((el) => { setText(el, "로그인 2"); setClass(el, "bgf-center", true); });
+      // 메뉴 안의 로그인(로그인 2): 메뉴가 열려 있으면 화면 가운데 큰 버튼 "로그인 2".
+      // 실제 사이트의 메뉴 패널은 transform 으로 움직여서, 그 안의 링크를 position:fixed 로 옮기면
+      // 화면이 아니라 패널 기준으로 놓인다(왼쪽 위로 밀려 잘림). 그래서 화면(body)에 대리 버튼을 두고,
+      // 누르면 사이트의 진짜 로그인 링크를 누른다.
+      const login2 = !loggedIn && open ? links[0] || null : null;
+      proxy.target = login2;
+      if (proxy.el.hidden !== !login2) proxy.el.hidden = !login2;
+      if (login2) want.delete(login2); // 원래 자리의 작은 로그인은 숨김(대리 버튼과 중복)
       document.querySelectorAll(".bgf-center").forEach((el) => {
-        if (!center2.has(el) && !menusNow.includes(el)) setClass(el, "bgf-center", false);
+        if (!menusNow.includes(el)) setClass(el, "bgf-center", false);
       });
 
       document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });

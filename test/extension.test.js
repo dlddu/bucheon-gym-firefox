@@ -57,25 +57,32 @@ test("시작 화면(로그아웃): 처음엔 로그인 1(메뉴 버튼)만, 메�
 
   document.getElementById("menuBtn").click();
   await settle(window, 300);
-  assert.ok(has(document, "mLogin"), "로그인 2 보임");
+  assert.ok(!document.getElementById("bgf-login2").hidden, "로그인 2 보임(대리 버튼)");
   assert.ok(has(document, "menuBtn"));
   assert.ok(!btn.classList.contains("bgf-center"), "메뉴를 열면 가운데 버튼 해제");
   assert.ok(btn.classList.contains("bgf-back"), "메뉴를 열면 뒤로가기 버튼");
   assert.equal(btn.dataset.bgfText, "뒤로가기");
   for (const id of ["hLogin", "mJoin", "mDaily", "mLecture", "menuClose"]) assert.ok(!has(document, id), `${id} 숨김`);
   const login2 = document.getElementById("mLogin");
-  assert.ok(login2.classList.contains("bgf-center"), "로그인 2를 가운데 큰 버튼으로");
-  assert.equal(login2.dataset.bgfText, "로그인 2");
+  const proxy = document.getElementById("bgf-login2");
+  assert.ok(proxy && !proxy.hidden, "로그인 2 대리 버튼을 화면 가운데에");
+  assert.equal(proxy.textContent, "로그인 2");
+  assert.ok(proxy.parentElement === document.body, "패널 transform 영향을 안 받게 body 에");
+  assert.ok(!has(document, "mLogin"), "원래 자리의 작은 로그인은 숨김");
+  assert.ok(!login2.classList.contains("bgf-center"));
 
-  document.getElementById("mLogin").click();
+  let realClicked = 0;
+  login2.addEventListener("click", () => realClicked++);
+  proxy.click();
   await settle(window, 50);
+  assert.equal(realClicked, 1, "대리 버튼이 진짜 로그인 링크를 누름");
   assert.equal(store.flow.intent, "login");
 
   // 뒤로가기(메뉴 닫기) → 로그인 2 는 원래대로, 메뉴 버튼은 다시 가운데 "로그인 1"
   document.getElementById("allmenu").style.display = "none";
   btn.classList.remove("close");
   await settle(window, 300);
-  assert.ok(!login2.classList.contains("bgf-center"));
+  assert.ok(proxy.hidden, "메뉴를 닫으면 로그인 2 숨김");
   assert.ok(!has(document, "mLogin"));
   assert.ok(btn.classList.contains("bgf-center"));
   assert.equal(btn.dataset.bgfText, "로그인 1");
