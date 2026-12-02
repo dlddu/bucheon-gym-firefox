@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "부천 헬스 예약 도우미",
   "short_name": "부천헬스예약",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "부천도시공사 일일이용(헬스) 예약 화면을 예약에 필요한 요소만 남기고 정리하고, 저장된 통합회원 아이디·비밀번호를 자동 입력합니다.",
   "icons": {
     "48": "icons/icon.svg",
