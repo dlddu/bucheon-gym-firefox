@@ -131,10 +131,12 @@
       // 메뉴가 닫혀 있으면 메뉴 버튼(로그인 1)을 화면 가운데 큰 버튼으로. 열리면 사이트 원래 자리(X)로 돌려준다
       const open = links.length > 0 || cats.length > 0 ||
         menusNow.some((m) => /(^|\s)(close|open|on|active)(\s|$)/.test(typeof m.className === "string" ? m.className : ""));
-      const label = loggedIn ? "예약" : "로그인 1";
+      // 메뉴가 열려 있으면 같은 버튼(사이트의 X)을 "뒤로가기" 글자 버튼으로 — 누르면 메뉴가 닫히고 다시 가운데로
+      const label = open ? "뒤로가기" : loggedIn ? "예약" : "로그인 1";
       menusNow.forEach((m) => {
         if (m.dataset.bgfText !== label) m.dataset.bgfText = label;
         if (m.classList.contains("bgf-center") === open) m.classList.toggle("bgf-center", !open);
+        if (m.classList.contains("bgf-back") !== open) m.classList.toggle("bgf-back", open);
       });
       document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });
       want.forEach((el) => { if (!el.classList.contains("bgf-show")) el.classList.add("bgf-show"); });
