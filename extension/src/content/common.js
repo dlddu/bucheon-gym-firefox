@@ -355,6 +355,38 @@
     };
   }
 
+  /** 지점 (x,y)의 맨 위 요소 — 터치가 실제로 어디로 가는지 보기 위함 */
+  function hitAt(doc, x, y) {
+    if (typeof doc.elementFromPoint !== "function") return null;
+    try { return shortName(doc.elementFromPoint(x, y)); } catch (e) { return null; }
+  }
+
+  /**
+   * 터치/클릭이 실제로 어느 요소로 가는지 기록(페이지당 limit 개).
+   * capture 단계(document 맨 앞)와 bubble 단계(document 맨 끝)를 둘 다 남겨서
+   * 중간에 사이트가 막았는지(defaultPrevented, 전달 중단)를 본다.
+   */
+  function watchTaps(doc, limit = 40) {
+    let n = 0;
+    const where = (e) => {
+      const p = (e.changedTouches && e.changedTouches[0]) || e;
+      return { x: Math.round(p.clientX || 0), y: Math.round(p.clientY || 0) };
+    };
+    const rec = (phase) => (e) => {
+      if (n >= limit) return;
+      n++;
+      const { x, y } = where(e);
+      trace("tap", { phase, type: e.type, target: shortName(e.target), x, y, top: hitAt(doc, x, y), prevented: e.defaultPrevented, trusted: e.isTrusted });
+    };
+    for (const type of ["touchstart", "pointerdown", "click"]) {
+      doc.addEventListener(type, rec("capture"), { capture: true, passive: true });
+    }
+    doc.addEventListener("click", rec("bubble"), { capture: false, passive: true });
+    const win = doc.defaultView;
+    win.addEventListener("error", (e) => trace("page-error", { msg: String(e.message).slice(0, 200), src: String(e.filename || "").split("?")[0].slice(-80), line: e.lineno }));
+    win.addEventListener("unhandledrejection", (e) => trace("page-error", { msg: String((e.reason && e.reason.message) || e.reason).slice(0, 200) }));
+  }
+
   const diags = [];
   /** 페이지별 진단 함수 등록 — 리포트를 만들 때 호출된다 */
   function registerDiag(fn) { diags.push(fn); }
@@ -471,6 +503,6 @@
     isolate, setCleanup, mountBar,
     findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
     autoLogin, toast,
-    trace, traceNow, describe, shortName, registerDiag, buildReport, showReport
+    trace, traceNow, describe, shortName, registerDiag, buildReport, showReport, watchTaps, hitAt
   };
 })();

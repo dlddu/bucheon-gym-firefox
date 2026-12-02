@@ -506,6 +506,7 @@
   }
 
   async function main() {
+    B.watchTaps(document);
     const state = await B.getState();
     B.trace("page", {
       path, loggedIn: B.isLoggedIn(document), cleanup: state.settings.cleanup,
@@ -543,7 +544,13 @@
           dailyCandidates: all.filter((el) => /일일입장|일일이용/.test(el.textContent || "") ||
             /fmcs\/541/.test(el.getAttribute("href") || "")).slice(0, 12).map(diagEl),
           dailyChosen: diagEl(dailyEntry(document)),
-          proxies: [...document.querySelectorAll(".bgf-proxy")].map((el) => ({ id: el.id, hidden: el.hidden, text: el.textContent }))
+          proxies: [...document.querySelectorAll(".bgf-proxy")].map((el) => {
+            const r = el.getBoundingClientRect();
+            const cx = Math.round(r.x + r.width / 2), cy = Math.round(r.y + r.height / 2);
+            // 버튼 한가운데의 맨 위 요소가 버튼 자신이 아니면, 무언가가 덮고 있어 터치가 버튼에 안 온다
+            return Object.assign(B.describe(el), { id: el.id, hidden: el.hidden, center: [cx, cy], topAtCenter: B.hitAt(document, cx, cy) });
+          }),
+          viewportMode: window.innerWidth > 800 ? "넓음(PC 레이아웃일 수 있음)" : "모바일"
         }
       };
     }
