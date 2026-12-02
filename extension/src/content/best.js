@@ -118,28 +118,50 @@
     const initial = new Set(targetLinks(document, loggedIn).filter(laidOut));
 
     // 바뀐 것만 고친다(클래스를 매번 지웠다 붙이면 MutationObserver 가 다시 불려 무한 반복)
+    const cls = (el) => (typeof el.className === "string" ? el.className : "");
+    // 우리가 가운데/뒤로가기로 옮긴 요소는 원래 자리의 잘림(overflow) 판정이 맞지 않으므로 크기·display 만 본다
+    const styled = (el) => el.classList.contains("bgf-center") || el.classList.contains("bgf-back");
+    const weakShown = (el) => {
+      const r = el.getBoundingClientRect();
+      if (!r || r.width <= 0 || r.height <= 0) return false;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+        if (getComputedStyle(n).display === "none") return false;
+      }
+      return true;
+    };
+    const visibleNow = (el) => (styled(el) ? weakShown(el) : rendered(el));
+    const setClass = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
+    const setText = (el, text) => { if (el.dataset.bgfText !== text) el.dataset.bgfText = text; };
+
     const update = () => {
-      const menusNow = menuButtons(document).filter(rendered);
+      const menusNow = menuButtons(document).filter(visibleNow);
       const want = new Set(menusNow);
       const targets = targetLinks(document, loggedIn).filter((el) => !initial.has(el));
-      const links = targets.filter(rendered);
+      const links = targets.filter(visibleNow);
       links.forEach((el) => want.add(el));
       // 로그인 상태: 일일이용신청은 "온라인신청" 탭을 눌러야 보이므로 그 탭도 보이게
       const cats = [];
       if (loggedIn) targets.forEach((t) => categoryLinks(t).filter(rendered).forEach((a) => { cats.push(a); want.add(a); }));
 
-      // 메뉴가 닫혀 있으면 메뉴 버튼(로그인 1)을 화면 가운데 큰 버튼으로. 열리면 사이트 원래 자리(X)로 돌려준다
+      // 메뉴 열림: 실제 사이트는 메뉴 버튼에 close 클래스가 붙음. 그 밖엔 메뉴 안의 대상이 보이는지로 판단
       const open = links.length > 0 || cats.length > 0 ||
-        menusNow.some((m) => /(^|\s)(close|open|on|active)(\s|$)/.test(typeof m.className === "string" ? m.className : ""));
-      // 메뉴가 열려 있으면 같은 버튼(사이트의 X)을 "뒤로가기" 글자 버튼으로 — 누르면 메뉴가 닫히고 다시 가운데로
+        menusNow.some((m) => /(^|\s)(close|open|on|active)(\s|$)/.test(cls(m)));
+      // 메뉴 버튼(로그인 1): 닫혀 있으면 가운데 큰 버튼, 열려 있으면 오른쪽 위 "뒤로가기"
       const label = open ? "뒤로가기" : loggedIn ? "예약" : "로그인 1";
       menusNow.forEach((m) => {
-        if (m.dataset.bgfText !== label) m.dataset.bgfText = label;
-        if (m.classList.contains("bgf-center") === open) m.classList.toggle("bgf-center", !open);
-        if (m.classList.contains("bgf-back") !== open) m.classList.toggle("bgf-back", open);
+        setText(m, label);
+        setClass(m, "bgf-center", !open);
+        setClass(m, "bgf-back", open);
       });
+      // 메뉴 안의 로그인(로그인 2): 메뉴가 열려 있으면 가운데 큰 버튼 "로그인 2"
+      const center2 = new Set(!loggedIn && open ? links : []);
+      center2.forEach((el) => { setText(el, "로그인 2"); setClass(el, "bgf-center", true); });
+      document.querySelectorAll(".bgf-center").forEach((el) => {
+        if (!center2.has(el) && !menusNow.includes(el)) setClass(el, "bgf-center", false);
+      });
+
       document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });
-      want.forEach((el) => { if (!el.classList.contains("bgf-show")) el.classList.add("bgf-show"); });
+      want.forEach((el) => setClass(el, "bgf-show", true));
       if (loggedIn) targets.forEach((el) => relabel(el, "예약"));
     };
 
@@ -208,7 +230,7 @@
     if (B.isLoggedIn(document)) return;
     const { keep, links, scope } = loginKeep(document);
     if (state.settings.cleanup && keep.length) {
-      B.isolate(keep, { root: scope });
+      if (B.isolate(keep, { root: scope })) document.body.classList.add("bgf-vbody"); // 카드를 화면 세로 가운데로
       B.setCleanup(document, true);
       B.mountBar(document, { title: "부천 헬스 예약 · 로그인" });
     }

@@ -11,6 +11,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "bucheon-gym-firefox@dlddu",
+      "update_url": "https://github.com/dlddu/bucheon-gym-firefox/releases/latest/download/updates.json",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [

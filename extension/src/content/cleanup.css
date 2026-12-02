@@ -41,6 +41,17 @@ html.bgf-on .bgf-root {
 }
 html.bgf-on.bgf-has-bar .bgf-root { padding-bottom: 72px !important; }
 
+/* 로그인 화면: 남긴 카드를 화면 세로 가운데로 (아래 확장 바 48px 제외).
+   body 의 다른 자식은 모두 숨겨져 있으므로 body 를 세로 flex 로 만들어 남은 영역을 가운데에 둔다 */
+html.bgf-on body.bgf-vbody {
+  min-height: calc(100vh - 48px) !important;
+  margin: 0 !important;
+  display: flex !important; flex-direction: column !important; justify-content: center !important;
+}
+html.bgf-on body.bgf-vbody .bgf-outer,
+html.bgf-on body.bgf-vbody .bgf-root { height: auto !important; min-height: 0 !important; }
+html.bgf-on body.bgf-vbody .bgf-root { padding-bottom: 16px !important; }
+
 /* 본문 안쪽 래퍼와 남긴 블록은 세로로 쌓기 */
 html.bgf-on .bgf-inner,
 html.bgf-on .bgf-block {
@@ -104,6 +115,8 @@ html.bgf-on.bgf-spot .bgf-center {
   background: #1f6feb !important; border: 0 !important; border-radius: 20px !important;
   box-shadow: 0 6px 20px rgba(31, 111, 235, .35) !important;
   text-indent: 0 !important; overflow: visible !important; opacity: 1 !important;
+  font-size: 0 !important; color: transparent !important; outline: none !important;
+  text-decoration: none !important; -webkit-tap-highlight-color: transparent;
   z-index: 2147483000 !important; cursor: pointer;
 }
 html.bgf-on.bgf-spot .bgf-center > * { display: none !important; }
@@ -130,6 +143,8 @@ html.bgf-on.bgf-spot .bgf-back {
   display: flex !important; align-items: center !important; justify-content: center !important;
   background: #0d1117 !important; border: 0 !important; border-radius: 22px !important;
   text-indent: 0 !important; overflow: visible !important; opacity: 1 !important;
+  font-size: 0 !important; color: transparent !important; outline: none !important;
+  text-decoration: none !important; -webkit-tap-highlight-color: transparent;
   z-index: 2147483000 !important; cursor: pointer;
 }
 html.bgf-on.bgf-spot .bgf-back > * { display: none !important; }
@@ -142,6 +157,12 @@ html.bgf-on.bgf-spot .bgf-back::after {
   color: #fff !important; visibility: visible !important; white-space: nowrap !important;
   font: 700 16px/1 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
   letter-spacing: 0 !important; text-indent: 0 !important;
+}
+
+/* 가운데·뒤로가기 버튼: 사이트의 포커스 점선 테두리 제거 */
+html.bgf-on.bgf-spot .bgf-center:focus, html.bgf-on.bgf-spot .bgf-center:focus-visible, html.bgf-on.bgf-spot .bgf-center:active,
+html.bgf-on.bgf-spot .bgf-back:focus, html.bgf-on.bgf-spot .bgf-back:focus-visible, html.bgf-on.bgf-spot .bgf-back:active {
+  outline: none !important; box-shadow: none !important;
 }
 
 /* 시작 화면 대체(메뉴 버튼을 못 찾았을 때): 사이트 내용을 전부 가리고 큰 버튼 하나만 */
@@ -168,6 +189,7 @@ html.bgf-on.bgf-home #bgf-home {
   font: 14px/1.2 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 #bgf-bar strong { flex: 1; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bgf-bar button:focus { outline: none; }
 #bgf-bar button {
   height: 32px; padding: 0 12px; border: 1px solid #30363d; border-radius: 6px;
   background: #21262d; color: #fff; font: inherit; cursor: pointer;

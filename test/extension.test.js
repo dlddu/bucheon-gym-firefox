@@ -49,6 +49,9 @@ test("시작 화면(로그아웃): 처음엔 로그인 1(메뉴 버튼)만, 메�
   assert.ok(btn.classList.contains("bgf-center"), "메뉴가 닫혀 있으면 가운데 큰 버튼");
   assert.equal(btn.dataset.bgfText, "로그인 1");
   assert.equal(window.getComputedStyle(btn).position, "fixed");
+  // 실제 사이트처럼 버튼 안에 맨 글자 "전체메뉴 보기/닫기"가 있어도 보이지 않아야 함(글자 크기 0·투명)
+  assert.equal(window.getComputedStyle(btn).fontSize, "0px");
+  assert.equal(window.getComputedStyle(btn).color, "rgba(0, 0, 0, 0)");
   for (const id of ["hLogin", "mLogin", "mDaily", "visual"]) assert.ok(!has(document, id), `${id} 숨김`);
   assert.equal(document.getElementById("bgf-home"), null, "확장 대체 버튼 없음");
 
@@ -60,10 +63,22 @@ test("시작 화면(로그아웃): 처음엔 로그인 1(메뉴 버튼)만, 메�
   assert.ok(btn.classList.contains("bgf-back"), "메뉴를 열면 뒤로가기 버튼");
   assert.equal(btn.dataset.bgfText, "뒤로가기");
   for (const id of ["hLogin", "mJoin", "mDaily", "mLecture", "menuClose"]) assert.ok(!has(document, id), `${id} 숨김`);
+  const login2 = document.getElementById("mLogin");
+  assert.ok(login2.classList.contains("bgf-center"), "로그인 2를 가운데 큰 버튼으로");
+  assert.equal(login2.dataset.bgfText, "로그인 2");
 
   document.getElementById("mLogin").click();
   await settle(window, 50);
   assert.equal(store.flow.intent, "login");
+
+  // 뒤로가기(메뉴 닫기) → 로그인 2 는 원래대로, 메뉴 버튼은 다시 가운데 "로그인 1"
+  document.getElementById("allmenu").style.display = "none";
+  btn.classList.remove("close");
+  await settle(window, 300);
+  assert.ok(!login2.classList.contains("bgf-center"));
+  assert.ok(!has(document, "mLogin"));
+  assert.ok(btn.classList.contains("bgf-center"));
+  assert.equal(btn.dataset.bgfText, "로그인 1");
   assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
 });
 
@@ -103,6 +118,7 @@ test("로그인 페이지: [로그인] 버튼으로 와도 통합 로그인은 �
   assert.ok(shown(window, document.getElementById("ssoLogin")));
   assert.ok(!shown(window, document.querySelector(".guest_login")));
   assert.ok(!shown(window, document.querySelector(".lnb")));
+  assert.ok(document.body.classList.contains("bgf-vbody"), "카드 세로 가운데");
 });
 
 test("로그인 페이지: 설정에서 켠 경우에만 통합 로그인 자동 클릭", async () => {
@@ -127,6 +143,8 @@ test("SSO: 저장된 아이디·비밀번호 자동 입력, 기본값은 로그�
   }
   assert.ok(!shown(window, document.querySelector(".footer")));
   assert.ok(!shown(window, document.querySelector(".banner")));
+  assert.ok(document.body.classList.contains("bgf-vbody"), "로그인 칸 세로 가운데");
+  assert.equal(window.getComputedStyle(document.body).justifyContent, "center");
 });
 
 test("SSO: 자동 로그인 켜면 클릭, 90초 안에 다시 열면 재시도하지 않음", async () => {
