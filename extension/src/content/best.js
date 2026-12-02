@@ -33,7 +33,7 @@
   // ---------------- 시작 화면 (fmcs/1) ----------------
 
   // 사이트의 진짜 버튼만 보이게 한다(spotlight). 배치는 원래대로 두고 나머지를 visibility:hidden.
-  //  - 로그인 1: 메뉴(☰) 버튼 — 항상 보임
+  //  - 로그인 1: 메뉴(☰) 버튼 — 항상 보임. 메뉴가 닫혀 있을 땐 화면 가운데 큰 버튼("로그인 1" / 로그인 상태면 "예약")
   //  - 로그인 2: 메뉴 안의 "로그인" — 메뉴가 열려 새로 화면에 나타났을 때만 보임
   //  - 로그인 상태면 로그인 2 대신 메뉴 안의 "일일입장"을 "예약"이라는 글자로 보임
   const MENU_RE = /전체\s*메뉴|메뉴\s*(열기|보기|버튼)?$|^menu$|all.?menu|btn.?menu|menu.?btn|menu.?open|m.?menu|hamburger|gnb.?(open|btn)|nav.?(open|btn|toggle)|sitemap.?open/i;
@@ -119,12 +119,23 @@
 
     // 바뀐 것만 고친다(클래스를 매번 지웠다 붙이면 MutationObserver 가 다시 불려 무한 반복)
     const update = () => {
-      const want = new Set(menuButtons(document).filter(rendered));
+      const menusNow = menuButtons(document).filter(rendered);
+      const want = new Set(menusNow);
       const targets = targetLinks(document, loggedIn).filter((el) => !initial.has(el));
       const links = targets.filter(rendered);
       links.forEach((el) => want.add(el));
       // 로그인 상태: 일일이용신청은 "온라인신청" 탭을 눌러야 보이므로 그 탭도 보이게
-      if (loggedIn) targets.forEach((t) => categoryLinks(t).filter(rendered).forEach((a) => want.add(a)));
+      const cats = [];
+      if (loggedIn) targets.forEach((t) => categoryLinks(t).filter(rendered).forEach((a) => { cats.push(a); want.add(a); }));
+
+      // 메뉴가 닫혀 있으면 메뉴 버튼(로그인 1)을 화면 가운데 큰 버튼으로. 열리면 사이트 원래 자리(X)로 돌려준다
+      const open = links.length > 0 || cats.length > 0 ||
+        menusNow.some((m) => /(^|\s)(close|open|on|active)(\s|$)/.test(typeof m.className === "string" ? m.className : ""));
+      const label = loggedIn ? "예약" : "로그인 1";
+      menusNow.forEach((m) => {
+        if (m.dataset.bgfText !== label) m.dataset.bgfText = label;
+        if (m.classList.contains("bgf-center") === open) m.classList.toggle("bgf-center", !open);
+      });
       document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });
       want.forEach((el) => { if (!el.classList.contains("bgf-show")) el.classList.add("bgf-show"); });
       if (loggedIn) targets.forEach((el) => relabel(el, "예약"));
