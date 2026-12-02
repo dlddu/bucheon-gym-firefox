@@ -346,9 +346,25 @@
       });
     }
 
+    let presetOk = false;
+    const hideSelect = (rr) => { if (presetOk && rr.select && rr.select !== rr.scope) rr.select.classList.add("bgf-hidden"); };
+
     if (state.settings.cleanup && r.keep.length) {
       B.isolate(r.keep, { root: r.scope });
       B.setCleanup(document, true);
+      // 사이트가 조회·날짜 선택 때 영역을 통째로 다시 그리면(예: #subjectDetail 취소규정 표) 숨김 표시가 사라진다
+      // → 본문에 노드가 바뀔 때마다 다시 정리. 우리는 class 만 바꾸고 childList 만 감시하므로 감시 루프 없음
+      const root = r.scope;
+      const MARKS = ["bgf-hidden", "bgf-keep", "bgf-block", "bgf-inner"];
+      let t = 0;
+      const reapply = () => {
+        root.querySelectorAll("." + MARKS.join(", .")).forEach((el) => el.classList.remove(...MARKS));
+        const rr = reserveKeep(document);
+        if (!rr.keep.length) return;
+        B.isolate(rr.keep, { root });
+        hideSelect(rr);
+      };
+      new MutationObserver(() => { clearTimeout(t); t = setTimeout(reapply, 120); }).observe(root, { childList: true, subtree: true });
     } else if (state.settings.cleanup) {
       B.log("예약 화면 핵심 요소를 찾지 못해 정리하지 않았습니다.");
     }
@@ -360,7 +376,8 @@
       const res = await presetSelection(document, state.settings, r);
       if (res.ok) {
         // 고정했으니 선택 상자는 숨김 (원래 화면 버튼으로 다시 볼 수 있음)
-        if (r.select && r.select !== r.scope) r.select.classList.add("bgf-hidden");
+        presetOk = true;
+        hideSelect(r);
       } else {
         B.toast(document, `"${res.missing}" 항목을 찾지 못해 자동 선택하지 못했습니다. 직접 골라 주세요.`);
       }

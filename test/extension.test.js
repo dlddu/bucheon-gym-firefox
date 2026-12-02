@@ -161,6 +161,46 @@ test("예약 화면: 안내문 숨김, 센터·종목 고정 후 조회, 달력�
   assert.ok(vis("#guide"));
 });
 
+// 실제 사이트 동작 흉내: 센터 클릭 → li.on + 종목 목록, 종목 클릭 → li.on, 조회 → #subjectDetail 을 새 요소로 교체·시간표 채움
+const realSite = (calls) => (w) => {
+  const d = w.document;
+  d.addEventListener("click", (e) => {
+    const a = e.target.closest("a");
+    if (!a) return;
+    if (/^BCS/.test(a.id)) {
+      calls.push("center:" + a.textContent);
+      d.querySelectorAll(".type03 > li:first-child li").forEach((li) => li.classList.remove("on"));
+      a.parentElement.classList.add("on");
+      d.getElementById("subjectList").innerHTML = '<li><a href="#none" id="02">수영프로그램</a></li><li><a href="#none" id="03">헬스프로그램</a></li>';
+    } else if (a.id === "02" || a.id === "03") {
+      calls.push("event:" + a.textContent);
+      a.parentElement.classList.add("on");
+    } else if (a.id === "searchBtn") {
+      calls.push("search");
+      const old = d.getElementById("subjectDetail");
+      const fresh = d.createElement("div");
+      fresh.id = "subjectDetail";
+      fresh.innerHTML = "<table><tr><th>선택센터</th><th>취소규정</th></tr><tr><td>소사국민체육센터</td><td>이용 1시간 전까지</td></tr></table>";
+      old.replaceWith(fresh);
+      d.getElementById("timeList").innerHTML = '<tr><td><input type="radio" name="time" id="t2"></td><td>2부</td><td>14:01~17:00</td><td>30</td><td>15</td><td>15</td></tr>';
+    }
+  }, true);
+};
+
+test("예약 화면(실제 구조): 센터·종목 링크를 골라 조회하고, 다시 그려진 취소규정 표도 숨김", async () => {
+  const calls = [];
+  const { window, document } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", {
+    scripts: BEST, before: realSite(calls), wait: 3500
+  });
+  const vis = (s) => shown(window, document.querySelector(s));
+  assert.deepEqual(calls, ["center:소사국민체육센터", "event:헬스프로그램", "search"]);
+  assert.ok(document.getElementById("BCS01").parentElement.classList.contains("on"));
+  assert.ok(vis("table.calendar"), "달력");
+  assert.ok(vis("table.time"), "시간표");
+  assert.ok(vis("#t2"), "시간 선택 라디오");
+  for (const s of [".drop_box", ".text_box04", "#subjectDetail", "#header", "#footer"]) assert.ok(!vis(s), `${s} 숨김`);
+});
+
 test("예약 화면: 30초 안에 다시 열리면(조회가 새로고침하는 경우) 조회를 반복하지 않음", async () => {
   const clicks = [];
   const { document } = await load("reserve.html", "https://www.best.or.kr/fmcs/541", {

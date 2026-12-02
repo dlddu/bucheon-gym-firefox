@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- 2026-12-02 실제 www.best.or.kr/fmcs/541 (모바일) 구조를 옮긴 모형. 동작(센터 클릭 → 종목 목록, 조회 → 영역 다시 그리기)은 테스트에서 붙인다 -->
+<html lang="ko"><head><meta charset="utf-8"><title>일일이용신청(목록) &lt; 온라인신청 : 부천도시공사</title></head>
+<body>
+<div id="header"><button type="button" class="mobile_menu">전체메뉴 보기/닫기</button><a id="process_login" href="/fmcs/198">로그인</a></div>
+<div class="sub_visual"><h2>일일이용신청</h2></div>
+<div id="contents" class="contents">
+  <article class="contents_article">
+    <link rel="stylesheet" href="x.css">
+    <div class="drop_box mpb">
+      <div class="drop_top"><span>일일이용을 진행할 센터과 종목을 선택하세요.</span><a href="#none" class="daliy_open">열기</a></div>
+      <form name="search">
+        <div class="drop_menu">
+          <input type="hidden" name="center"><input type="hidden" name="subject"><input type="hidden" name="basedate">
+          <div id="subjectTitle" class="tt"><span>일일이용을 진행할 센터과 종목을 선택하세요.</span></div>
+          <a href="#none" class="daliy_close">닫기</a>
+          <ul class="type03">
+            <li><strong>센터</strong><ul>
+              <li><a href="#none" id="BCS01">소사국민체육센터</a></li>
+              <li><a href="#none" id="BCS02">종합운동장</a></li>
+              <li><a href="#none" id="BCS07">복사골스포츠센터</a></li>
+            </ul></li>
+            <li><strong>종목</strong><ul id="subjectList"></ul></li>
+          </ul>
+          <div class="drop_down"><div class="sh_btn"><a href="#none" id="searchBtn">조회</a></div></div>
+        </div>
+      </form>
+    </div>
+    <div class="text_box04 mgt"><div><strong>* 헬스 이용 준비물 *</strong><br>※ 실내용(운동전용) 운동화 필수 착용<br><strong>[복사골스포츠센터]</strong> 온라인 사전예약제로 운영</div></div>
+    <div id="subjectDetail" class="m_table scroll pdt"><table><caption>일일이용신청 목록 : 선택센터, 선택종목, 휴관일, 취소규정, 예약제한횟수</caption><tr><th>선택센터</th><th>선택종목</th><th>휴관일</th><th>취소규정</th><th>예약제한횟수</th></tr></table></div>
+    <div><p>※ 프로그램 안내 ▶ 소사국민체육센터 : 032-340-5330</p></div>
+    <div id="resveList" class="reservation empty pdtb">
+      <div class="calendar_box">
+        <div class="year"><p><a href="#none" class="prev">이전</a><strong>2026.12</strong><a href="#none" class="next">다음</a><a href="#none" class="today">오늘</a></p></div>
+        <table class="calendar"><caption>일일이용신청 달력 리스트</caption><tr><th>일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th>토</th></tr><tr><td><a href="#none">2</a> 예약가능</td></tr></table>
+      </div>
+      <div class="time_box"><p>시간대별 신청 : 2026.12.02</p>
+        <table class="time"><tr><th>선택</th><th>구분</th><th>시간</th><th>사전예약인원</th><th>남자잔여석</th><th>여자잔여석</th></tr><tbody id="timeList"></tbody></table>
+      </div>
+    </div>
+    <input type="hidden" id="inputCenter"><input type="hidden" id="inputCenterNm"><input type="hidden" id="inputSubject">
+  </article>
+</div>
+<div id="footer">개인정보처리방침</div>
+</body></html>
