@@ -1,7 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { load, settle, shown } = require("./helpers");
+const { load, settle, shown, closeAll } = require("./helpers");
+
+test.after(closeAll);
 
 const BEST = ["extension/src/content/common.js", "extension/src/content/best.js"];
 const SSO = ["extension/src/content/common.js", "extension/src/content/sso.js"];
@@ -10,7 +12,7 @@ const CREDS = { credentials: { id: "gymuser", pw: "s3cret!" } };
 const clickSpy = (selector, bucket) => (window) =>
   window.document.addEventListener("click", (e) => { if (e.target.closest(selector)) bucket.push(selector); }, true);
 
-test("시작 화면(로그아웃): 로그인 버튼만 보이고, 누르면 로그인 흐름을 기록", async () => {
+test("시작 화면 대체(메뉴 버튼 없음, 로그아웃): 확장의 로그인 버튼만 보이고, 누르면 로그인 흐름을 기록", async () => {
   const { window, document, store } = await load("home_out.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
   const btn = document.querySelector("#bgf-home button");
   assert.equal(btn.textContent, "로그인");
@@ -23,12 +25,54 @@ test("시작 화면(로그아웃): 로그인 버튼만 보이고, 누르면 로�
   assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
 });
 
-test("시작 화면(로그인됨): 예약 버튼만 보임", async () => {
+test("시작 화면 대체(메뉴 버튼 없음, 로그인됨): 확장의 예약 버튼만 보임", async () => {
   const { window, document } = await load("home_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
   const btn = document.querySelector("#bgf-home button");
   assert.equal(btn.textContent, "예약");
   assert.ok(shown(window, btn));
   assert.ok(!shown(window, document.getElementById("footer_area")));
+});
+
+const openMenu = (w) => w.document.getElementById("menuBtn").addEventListener("click", () => {
+  w.document.getElementById("allmenu").style.display = "block";
+});
+const has = (document, id) => document.getElementById(id).classList.contains("bgf-show");
+
+test("시작 화면(로그아웃): 처음엔 로그인 1(메뉴 버튼)만, 메뉴를 열면 로그인 2만 보임", async () => {
+  const { window, document, store } = await load("home_menu_out.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST, before: openMenu });
+  assert.ok(document.documentElement.classList.contains("bgf-spot"));
+  assert.equal(window.getComputedStyle(document.body).visibility, "hidden");
+  assert.ok(has(document, "menuBtn"), "로그인 1 보임");
+  for (const id of ["hLogin", "mLogin", "mDaily", "visual"]) assert.ok(!has(document, id), `${id} 숨김`);
+  assert.equal(document.getElementById("bgf-home"), null, "확장 대체 버튼 없음");
+
+  document.getElementById("menuBtn").click();
+  await settle(window, 300);
+  assert.ok(has(document, "mLogin"), "로그인 2 보임");
+  assert.ok(has(document, "menuBtn"));
+  for (const id of ["hLogin", "mJoin", "mDaily", "mLecture", "menuClose"]) assert.ok(!has(document, id), `${id} 숨김`);
+
+  document.getElementById("mLogin").click();
+  await settle(window, 50);
+  assert.equal(store.flow.intent, "login");
+  assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
+});
+
+test("시작 화면(로그인됨): 메뉴를 열면 일일입장만 '예약'으로 보임", async () => {
+  const { window, document } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST, before: openMenu });
+  assert.ok(has(document, "menuBtn"));
+  assert.ok(!has(document, "mDaily"));
+  document.getElementById("menuBtn").click();
+  await settle(window, 300);
+  assert.ok(has(document, "mDaily"));
+  assert.equal(document.getElementById("mDaily").textContent, "예약");
+  assert.equal(document.getElementById("mDaily").getAttribute("href"), "/fmcs/541");
+  for (const id of ["hLogout", "mLogout", "mLecture", "mJoin"]) assert.ok(!has(document, id), `${id} 숨김`);
+
+  // 메뉴를 닫으면 다시 숨김
+  document.getElementById("allmenu").style.display = "none";
+  await settle(window, 300);
+  assert.ok(!has(document, "mDaily"));
 });
 
 test("로그인 페이지: [로그인] 버튼으로 와도 통합 로그인은 누르지 않고, 그 버튼만 남김", async () => {
@@ -115,6 +159,46 @@ test("예약 화면: 안내문 숨김, 센터·종목 고정 후 조회, 달력�
   const toggle = [...document.querySelectorAll("#bgf-bar button")].find((b) => b.textContent === "원래 화면");
   toggle.click();
   assert.ok(vis("#guide"));
+});
+
+// 실제 사이트 동작 흉내: 센터 클릭 → li.on + 종목 목록, 종목 클릭 → li.on, 조회 → #subjectDetail 을 새 요소로 교체·시간표 채움
+const realSite = (calls) => (w) => {
+  const d = w.document;
+  d.addEventListener("click", (e) => {
+    const a = e.target.closest("a");
+    if (!a) return;
+    if (/^BCS/.test(a.id)) {
+      calls.push("center:" + a.textContent);
+      d.querySelectorAll(".type03 > li:first-child li").forEach((li) => li.classList.remove("on"));
+      a.parentElement.classList.add("on");
+      d.getElementById("subjectList").innerHTML = '<li><a href="#none" id="02">수영프로그램</a></li><li><a href="#none" id="03">헬스프로그램</a></li>';
+    } else if (a.id === "02" || a.id === "03") {
+      calls.push("event:" + a.textContent);
+      a.parentElement.classList.add("on");
+    } else if (a.id === "searchBtn") {
+      calls.push("search");
+      const old = d.getElementById("subjectDetail");
+      const fresh = d.createElement("div");
+      fresh.id = "subjectDetail";
+      fresh.innerHTML = "<table><tr><th>선택센터</th><th>취소규정</th></tr><tr><td>소사국민체육센터</td><td>이용 1시간 전까지</td></tr></table>";
+      old.replaceWith(fresh);
+      d.getElementById("timeList").innerHTML = '<tr><td><input type="radio" name="time" id="t2"></td><td>2부</td><td>14:01~17:00</td><td>30</td><td>15</td><td>15</td></tr>';
+    }
+  }, true);
+};
+
+test("예약 화면(실제 구조): 센터·종목 링크를 골라 조회하고, 다시 그려진 취소규정 표도 숨김", async () => {
+  const calls = [];
+  const { window, document } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", {
+    scripts: BEST, before: realSite(calls), wait: 3500
+  });
+  const vis = (s) => shown(window, document.querySelector(s));
+  assert.deepEqual(calls, ["center:소사국민체육센터", "event:헬스프로그램", "search"]);
+  assert.ok(document.getElementById("BCS01").parentElement.classList.contains("on"));
+  assert.ok(vis("table.calendar"), "달력");
+  assert.ok(vis("table.time"), "시간표");
+  assert.ok(vis("#t2"), "시간 선택 라디오");
+  for (const s of [".drop_box", ".text_box04", "#subjectDetail", "#header", "#footer"]) assert.ok(!vis(s), `${s} 숨김`);
 });
 
 test("예약 화면: 30초 안에 다시 열리면(조회가 새로고침하는 경우) 조회를 반복하지 않음", async () => {

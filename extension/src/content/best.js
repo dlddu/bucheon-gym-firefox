@@ -1,5 +1,5 @@
 /* www.best.or.kr/fmcs/* 페이지 라우터
- * - /fmcs/1   시작 화면: 로그아웃 상태면 [로그인] 버튼만, 로그인 상태면 [예약] 버튼만
+ * - /fmcs/1   시작 화면: 사이트의 메뉴 버튼(로그인 1)만, 메뉴를 열면 로그인(로그인 2) 또는 일일입장("예약")만
  * - /fmcs/198 로그인: "통합 로그인 바로가기"만 남김(직접 누름) → SSO 에서 자동 입력
  * - /fmcs/541 일일이용신청: 안내문 숨김, 센터·종목 고정 후 조회, 달력·시간표·상품·예약신청만 남김
  * - 그 외: 로그인 직후라면 시작 화면으로 복귀 */
@@ -32,9 +32,129 @@
 
   // ---------------- 시작 화면 (fmcs/1) ----------------
 
+  // 사이트의 진짜 버튼만 보이게 한다(spotlight). 배치는 원래대로 두고 나머지를 visibility:hidden.
+  //  - 로그인 1: 메뉴(☰) 버튼 — 항상 보임
+  //  - 로그인 2: 메뉴 안의 "로그인" — 메뉴가 열려 새로 화면에 나타났을 때만 보임
+  //  - 로그인 상태면 로그인 2 대신 메뉴 안의 "일일입장"을 "예약"이라는 글자로 보임
+  const MENU_RE = /전체\s*메뉴|메뉴\s*(열기|보기|버튼)?$|^menu$|all.?menu|btn.?menu|menu.?btn|menu.?open|m.?menu|hamburger|gnb.?(open|btn)|nav.?(open|btn|toggle)|sitemap.?open/i;
+
+  /** 실제로 그려졌는가: 크기가 있고, overflow 로 잘린 조상(닫힌 메뉴 탭은 높이 0 + overflow:hidden) 밖이 아님 */
+  function laidOut(el) {
+    const r = el.getBoundingClientRect();
+    if (!r || r.width <= 0 || r.height <= 0) return false;
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.display === "none" || cs.opacity === "0") return false;
+      if (/(hidden|clip|auto|scroll)/.test(cs.overflow + cs.overflowX + cs.overflowY)) {
+        const p = n.getBoundingClientRect();
+        if (r.bottom <= p.top || r.top >= p.bottom || r.right <= p.left || r.left >= p.right) return false;
+      }
+    }
+    return true;
+  }
+
+  /** 지금 화면 안에 보이는가 */
+  function rendered(el) {
+    if (!laidOut(el)) return false;
+    const r = el.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    return r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw;
+  }
+
+  function menuButtons(doc) {
+    return [...doc.querySelectorAll('a, button, [role="button"]')].filter((el) => {
+      if (el.closest("#skip, .skip, #skipNav, #skipnav, .bgf-ui")) return false;
+      const img = el.querySelector("img[alt]");
+      const hay = [B.labelOf(el), el.getAttribute("aria-label"), el.title, img && img.alt, el.id, typeof el.className === "string" ? el.className : ""].filter(Boolean);
+      const all = hay.join(" ");
+      if (/바로가기/.test(all)) return false;
+      // 부천도시공사 메뉴 버튼은 "전체메뉴 보기/닫기"(열면 X 로 바뀜) — '닫기'만 있고 메뉴가 아닌 버튼은 제외
+      if (/닫기|close/i.test(all) && !/메뉴|menu/i.test(all)) return false;
+      return hay.some((h) => MENU_RE.test(B.norm(h)) || /(^|[\s_-])(menu|allmenu|gnb)([\s_-]|$)/i.test(h));
+    });
+  }
+
+  /** 로그인 2(fmcs/198) 또는 일일이용신청(fmcs/541) 링크 — 주소로만 판단("프로그램 및 일일입장 안내" 같은 글자 오인 방지) */
+  function targetLinks(doc, loggedIn) {
+    const re = loggedIn ? /^(https?:\/\/[^/]+)?\/fmcs\/541(\/?$|[?#])/ : /^(https?:\/\/[^/]+)?\/fmcs\/198(\/?$|[?#])/;
+    // 로그아웃 상태: "회원기능" 탭도 같은 주소(/fmcs/198)로 가므로 글자가 "로그인"인 것만
+    return [...doc.querySelectorAll("a[href]")].filter((el) => !el.closest(".bgf-ui") && re.test(el.getAttribute("href")) &&
+      (loggedIn || B.compact(B.labelOf(el)) === "로그인"));
+  }
+
+  /** 메뉴 탭(예: 온라인신청) 링크: target 을 품은 LI 의 첫 링크 */
+  function categoryLinks(target) {
+    const out = [];
+    for (let li = target.parentElement && target.parentElement.closest("li"); li; li = li.parentElement && li.parentElement.closest("li")) {
+      const a = li.querySelector(":scope > a");
+      if (a && a !== target && !a.contains(target)) out.push(a);
+    }
+    return out;
+  }
+
+  function relabel(el, text) {
+    if (el.dataset.bgfLabel) return;
+    const walker = document.createTreeWalker(el, 4 /* SHOW_TEXT */);
+    const nodes = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeValue.trim()) nodes.push(n);
+    if (!nodes.length) return;
+    el.dataset.bgfLabel = text;
+    el.dataset.bgfOrig = B.norm(el.textContent);
+    nodes[0].nodeValue = text;
+    nodes.slice(1).forEach((n) => (n.nodeValue = ""));
+  }
+
   function onHomePage(state) {
     if (!state.settings.cleanup) return;
     const loggedIn = B.isLoggedIn(document);
+    const menus = menuButtons(document).filter(rendered);
+    if (!menus.length) {
+      B.log("메뉴 버튼을 찾지 못해 확장 버튼으로 대신합니다.");
+      return homeFallback(loggedIn);
+    }
+
+    // 처음부터 그려져 있던 링크(헤더·본문의 것)는 메뉴 안의 것이 아니므로 제외. 메뉴 안의 링크는 닫힌 상태에서 크기 0 이거나 잘려 있음
+    const initial = new Set(targetLinks(document, loggedIn).filter(laidOut));
+
+    // 바뀐 것만 고친다(클래스를 매번 지웠다 붙이면 MutationObserver 가 다시 불려 무한 반복)
+    const update = () => {
+      const want = new Set(menuButtons(document).filter(rendered));
+      const targets = targetLinks(document, loggedIn).filter((el) => !initial.has(el));
+      const links = targets.filter(rendered);
+      links.forEach((el) => want.add(el));
+      // 로그인 상태: 일일이용신청은 "온라인신청" 탭을 눌러야 보이므로 그 탭도 보이게
+      if (loggedIn) targets.forEach((t) => categoryLinks(t).filter(rendered).forEach((a) => want.add(a)));
+      document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });
+      want.forEach((el) => { if (!el.classList.contains("bgf-show")) el.classList.add("bgf-show"); });
+      if (loggedIn) targets.forEach((el) => relabel(el, "예약"));
+    };
+
+    document.documentElement.classList.add("bgf-spot");
+    B.setCleanup(document, true);
+    update();
+
+    // 메뉴 열고 닫기는 사이트가 처리 → DOM/스타일 변화, 클릭, 스크롤 때 다시 계산
+    let t = 0;
+    const schedule = () => { clearTimeout(t); t = setTimeout(update, 80); };
+    new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "aria-expanded", "hidden"] });
+    ["click", "transitionend", "animationend", "resize", "scroll"].forEach((ev) => window.addEventListener(ev, schedule, true));
+    setInterval(update, 1000);
+
+    // 로그인 2를 누르면 로그인 후 이 화면으로 돌아오게 표시
+    if (!loggedIn) {
+      document.addEventListener("click", (e) => {
+        const a = e.target.closest && e.target.closest(".bgf-show");
+        if (a && targetLinks(document, false).includes(a)) {
+          B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
+        }
+      }, true);
+    }
+    B.mountBar(document, { title: loggedIn ? "부천 헬스 예약 · 로그인됨" : "부천 헬스 예약" });
+  }
+
+  /** 메뉴 버튼을 못 찾았을 때: 확장이 만든 큰 버튼 하나 */
+  function homeFallback(loggedIn) {
     const panel = document.createElement("div");
     panel.id = "bgf-home";
     panel.className = "bgf-ui";
@@ -46,7 +166,6 @@
       if (loggedIn) {
         location.href = RESERVE_PATH;
       } else {
-        // 로그인 후 이 화면으로 돌아오게 표시
         await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
         location.href = LOGIN_PATH;
       }
@@ -227,9 +346,25 @@
       });
     }
 
+    let presetOk = false;
+    const hideSelect = (rr) => { if (presetOk && rr.select && rr.select !== rr.scope) rr.select.classList.add("bgf-hidden"); };
+
     if (state.settings.cleanup && r.keep.length) {
       B.isolate(r.keep, { root: r.scope });
       B.setCleanup(document, true);
+      // 사이트가 조회·날짜 선택 때 영역을 통째로 다시 그리면(예: #subjectDetail 취소규정 표) 숨김 표시가 사라진다
+      // → 본문에 노드가 바뀔 때마다 다시 정리. 우리는 class 만 바꾸고 childList 만 감시하므로 감시 루프 없음
+      const root = r.scope;
+      const MARKS = ["bgf-hidden", "bgf-keep", "bgf-block", "bgf-inner"];
+      let t = 0;
+      const reapply = () => {
+        root.querySelectorAll("." + MARKS.join(", .")).forEach((el) => el.classList.remove(...MARKS));
+        const rr = reserveKeep(document);
+        if (!rr.keep.length) return;
+        B.isolate(rr.keep, { root });
+        hideSelect(rr);
+      };
+      new MutationObserver(() => { clearTimeout(t); t = setTimeout(reapply, 120); }).observe(root, { childList: true, subtree: true });
     } else if (state.settings.cleanup) {
       B.log("예약 화면 핵심 요소를 찾지 못해 정리하지 않았습니다.");
     }
@@ -241,7 +376,8 @@
       const res = await presetSelection(document, state.settings, r);
       if (res.ok) {
         // 고정했으니 선택 상자는 숨김 (원래 화면 버튼으로 다시 볼 수 있음)
-        if (r.select && r.select !== r.scope) r.select.classList.add("bgf-hidden");
+        presetOk = true;
+        hideSelect(r);
       } else {
         B.toast(document, `"${res.missing}" 항목을 찾지 못해 자동 선택하지 못했습니다. 직접 골라 주세요.`);
       }
@@ -272,7 +408,7 @@
 
   // 팝업에서 "화면 정리"를 바꾸면 즉시 반영
   B.api.storage.onChanged.addListener((changes) => {
-    if (changes.settings && document.querySelector(".bgf-root, #bgf-home")) {
+    if (changes.settings && document.querySelector(".bgf-root, #bgf-home, .bgf-show")) {
       const s = Object.assign({}, B.DEFAULT_SETTINGS, changes.settings.newValue || {});
       B.setCleanup(document, s.cleanup);
     }
@@ -281,5 +417,5 @@
   main().catch((e) => B.log("오류", e));
 
   // 테스트용 노출
-  globalThis.BGF_BEST = { reserveKeep, loginKeep, chooseOption, main };
+  globalThis.BGF_BEST = { reserveKeep, loginKeep, chooseOption, menuButtons, targetLinks, laidOut, rendered, main };
 })();

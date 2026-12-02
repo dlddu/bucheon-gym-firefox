@@ -34,6 +34,9 @@ function mockBrowser(initial = {}) {
 }
 
 /** fixture 를 url 에서 연 것처럼 만들고 content script 들을 주입 */
+const opened = [];
+function closeAll() { opened.splice(0).forEach((w) => w.close()); }
+
 async function load(fixture, url, { scripts, storage = {}, referrer, sessionStorage: ss = {}, before, wait = 1200 } = {}) {
   const navigations = [];
   const vc = new VirtualConsole();
@@ -43,6 +46,7 @@ async function load(fixture, url, { scripts, storage = {}, referrer, sessionStor
   });
   const dom = new JSDOM(read(`test/fixtures/${fixture}`), { url, referrer, runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
   const { window } = dom;
+  opened.push(window);
   const style = window.document.createElement("style");
   style.textContent = read("extension/src/content/cleanup.css");
   window.document.head.appendChild(style);
@@ -50,6 +54,17 @@ async function load(fixture, url, { scripts, storage = {}, referrer, sessionStor
 
   const mock = mockBrowser(storage);
   window.browser = mock.browser;
+  // jsdom 은 레이아웃이 없으므로 data-rect="x,y,w,h" 로 위치를 흉내낸다(조상이 display:none 이면 0)
+  window.Element.prototype.getBoundingClientRect = function () {
+    const zero = { x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 };
+    const d = this.getAttribute("data-rect");
+    if (!d) return zero;
+    for (let n = this; n && n.nodeType === 1; n = n.parentElement) {
+      if (window.getComputedStyle(n).display === "none") return zero;
+    }
+    const [x, y, w, h] = d.split(",").map(Number);
+    return { x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h };
+  };
   if (before) before(window);
   for (const s of scripts) window.eval(read(s));
   await settle(window, wait);
@@ -67,4 +82,4 @@ const shown = (window, el) => {
   return true;
 };
 
-module.exports = { load, settle, shown, read };
+module.exports = { load, settle, shown, read, closeAll };
