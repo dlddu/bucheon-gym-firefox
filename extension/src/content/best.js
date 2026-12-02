@@ -1,5 +1,6 @@
 /* www.best.or.kr/fmcs/* 페이지 라우터
- * - /fmcs/1   시작 화면: 사이트의 메뉴 버튼(로그인 1)만, 메뉴를 열면 로그인(로그인 2) 또는 일일입장("예약")만
+ * - /fmcs/1   시작 화면: 로그아웃이면 메뉴 버튼(로그인 1) → 메뉴 안 로그인(로그인 2),
+ *              로그인이면 가운데 "예약"(본문의 일일입장(1회)을 누름)
  * - /fmcs/198 로그인: "통합 로그인 바로가기"만 남김(직접 누름) → SSO 에서 자동 입력
  * - /fmcs/541 일일이용신청: 안내문 숨김, 센터·종목 고정 후 조회, 달력·시간표·상품·예약신청만 남김
  * - 그 외: 로그인 직후라면 시작 화면으로 복귀 */
@@ -105,9 +106,46 @@
     nodes.slice(1).forEach((n) => (n.nodeValue = ""));
   }
 
+  /** 홈페이지 본문 "체육시설 온라인 신청 서비스"의 일일입장(1회) — 누르면 fmcs/541 로 간다. 메뉴 안의 링크는 제외 */
+  function dailyEntry(doc) {
+    const cands = [...doc.querySelectorAll("a, button, [onclick]")]
+      .filter((el) => !el.closest("nav, .menu_topmenu, #gnb, .gnb, .bgf-ui"));
+    const t = (el) => B.compact(B.labelOf(el));
+    // 화면에 실제로 그려진 것(본문)을 먼저, 닫힌 메뉴 안의 것은 나중에
+    const pick = (pred) => cands.find((el) => pred(el) && laidOut(el)) || cands.find(pred);
+    return pick((el) => t(el) === "일일입장(1회)") ||
+      pick((el) => /^일일입장/.test(t(el))) ||
+      pick((el) => /^(https?:\/\/[^/]+)?\/fmcs\/541(\/?$|[?#])/.test(el.getAttribute("href") || "")) || null;
+  }
+
+  /** 화면(body) 가운데 큰 버튼. 사이트 요소 안에 있으면 transform 조상 때문에 위치가 틀어지므로 body 에 둔다 */
+  function proxyButton(id, text, onClick) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.id = id;
+    el.className = "bgf-ui bgf-proxy";
+    el.textContent = text;
+    el.addEventListener("click", onClick);
+    document.body.appendChild(el);
+    return el;
+  }
+
   function onHomePage(state) {
     if (!state.settings.cleanup) return;
     const loggedIn = B.isLoggedIn(document);
+
+    // 로그인 상태: 메뉴는 감추고 가운데 "예약" 하나. 누르면 본문의 진짜 일일입장(1회)을 누른다(못 찾으면 예약 화면으로 이동)
+    if (loggedIn) {
+      proxyButton("bgf-reserve", "예약", () => {
+        const daily = dailyEntry(document);
+        if (daily) daily.click(); else location.href = RESERVE_PATH;
+      });
+      document.documentElement.classList.add("bgf-spot");
+      B.setCleanup(document, true);
+      B.mountBar(document, { title: "부천 헬스 예약 · 로그인됨" });
+      return;
+    }
+
     const menus = menuButtons(document).filter(rendered);
     if (!menus.length) {
       B.log("메뉴 버튼을 찾지 못해 확장 버튼으로 대신합니다.");
@@ -133,6 +171,15 @@
     const setClass = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
     const setText = (el, text) => { if (el.dataset.bgfText !== text) el.dataset.bgfText = text; };
 
+    const proxy = { el: null, target: null };
+    proxy.el = proxyButton("bgf-login2", "로그인 2", async () => {
+      const t = proxy.target;
+      if (!t) return;
+      await B.setLocal({ flow: { intent: "login", returnTo: location.href, ts: Date.now() } });
+      t.click();
+    });
+    proxy.el.hidden = true;
+
     const update = () => {
       const menusNow = menuButtons(document).filter(visibleNow);
       const want = new Set(menusNow);
@@ -153,11 +200,16 @@
         setClass(m, "bgf-center", !open);
         setClass(m, "bgf-back", open);
       });
-      // 메뉴 안의 로그인(로그인 2): 메뉴가 열려 있으면 가운데 큰 버튼 "로그인 2"
-      const center2 = new Set(!loggedIn && open ? links : []);
-      center2.forEach((el) => { setText(el, "로그인 2"); setClass(el, "bgf-center", true); });
+      // 메뉴 안의 로그인(로그인 2): 메뉴가 열려 있으면 화면 가운데 큰 버튼 "로그인 2".
+      // 실제 사이트의 메뉴 패널은 transform 으로 움직여서, 그 안의 링크를 position:fixed 로 옮기면
+      // 화면이 아니라 패널 기준으로 놓인다(왼쪽 위로 밀려 잘림). 그래서 화면(body)에 대리 버튼을 두고,
+      // 누르면 사이트의 진짜 로그인 링크를 누른다.
+      const login2 = !loggedIn && open ? links[0] || null : null;
+      proxy.target = login2;
+      if (proxy.el.hidden !== !login2) proxy.el.hidden = !login2;
+      if (login2) want.delete(login2); // 원래 자리의 작은 로그인은 숨김(대리 버튼과 중복)
       document.querySelectorAll(".bgf-center").forEach((el) => {
-        if (!center2.has(el) && !menusNow.includes(el)) setClass(el, "bgf-center", false);
+        if (!menusNow.includes(el)) setClass(el, "bgf-center", false);
       });
 
       document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });
