@@ -165,8 +165,8 @@ html.bgf-on.bgf-spot .bgf-back:focus, html.bgf-on.bgf-spot .bgf-back:focus-visib
   outline: none !important; box-shadow: none !important;
 }
 
-/* 로그인 2 대리 버튼: 화면(body) 기준 가운데. 누르면 사이트의 진짜 로그인 링크를 누른다 */
-#bgf-login2 {
+/* 대리 버튼(로그인 2, 로그인 상태의 예약): 화면(body) 기준 가운데. 누르면 사이트의 진짜 버튼/링크를 누른다 */
+.bgf-proxy {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
   z-index: 2147483000;
   width: min(80vw, 320px); height: 110px; border: 0; border-radius: 20px;
@@ -175,8 +175,8 @@ html.bgf-on.bgf-spot .bgf-back:focus, html.bgf-on.bgf-spot .bgf-back:focus-visib
   box-shadow: 0 6px 20px rgba(31, 111, 235, .35);
   -webkit-tap-highlight-color: transparent;
 }
-#bgf-login2[hidden], html:not(.bgf-on) #bgf-login2 { display: none !important; }
-#bgf-login2:active { transform: translate(-50%, -50%) scale(.98); }
+.bgf-proxy[hidden], html:not(.bgf-on) .bgf-proxy { display: none !important; }
+.bgf-proxy:active { transform: translate(-50%, -50%) scale(.98); }
 
 /* 시작 화면 대체(메뉴 버튼을 못 찾았을 때): 사이트 내용을 전부 가리고 큰 버튼 하나만 */
 html.bgf-on.bgf-home body > *:not(.bgf-ui) { display: none !important; }

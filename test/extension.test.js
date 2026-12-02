@@ -25,12 +25,14 @@ test("시작 화면 대체(메뉴 버튼 없음, 로그아웃): 확장의 로그
   assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
 });
 
-test("시작 화면 대체(메뉴 버튼 없음, 로그인됨): 확장의 예약 버튼만 보임", async () => {
-  const { window, document } = await load("home_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
-  const btn = document.querySelector("#bgf-home button");
+test("시작 화면(로그인됨, 일일입장(1회) 없음): 가운데 예약을 누르면 예약 화면으로 이동", async () => {
+  const { window, document, navigations } = await load("home_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  const btn = document.getElementById("bgf-reserve");
   assert.equal(btn.textContent, "예약");
-  assert.ok(shown(window, btn));
-  assert.ok(!shown(window, document.getElementById("footer_area")));
+  assert.equal(window.getComputedStyle(document.body).visibility, "hidden");
+  btn.click();
+  await settle(window, 50);
+  assert.equal(navigations.length, 1, "fmcs/541 로 이동 시도");
 });
 
 // 실제 사이트처럼 메뉴를 열면 패널이 보이고 메뉴 버튼에 close 클래스가 붙는다(오른쪽 위 X)
@@ -89,29 +91,22 @@ test("시작 화면(로그아웃): 처음엔 로그인 1(메뉴 버튼)만, 메�
   assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
 });
 
-test("시작 화면(로그인됨): 메뉴를 열면 일일입장만 '예약'으로 보임", async () => {
+test("시작 화면(로그인됨): 가운데 '예약'만, 누르면 본문의 일일입장(1회)을 누름", async () => {
   const { window, document } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST, before: openMenu });
-  assert.ok(has(document, "menuBtn"));
-  assert.ok(document.getElementById("menuBtn").classList.contains("bgf-center"));
-  assert.equal(document.getElementById("menuBtn").dataset.bgfText, "예약");
-  assert.ok(!has(document, "mDaily"));
-  document.getElementById("menuBtn").click();
-  await settle(window, 300);
-  assert.ok(has(document, "mDaily"));
-  assert.equal(document.getElementById("mDaily").textContent, "예약");
-  assert.equal(document.getElementById("mDaily").getAttribute("href"), "/fmcs/541");
-  for (const id of ["hLogout", "mLogout", "mLecture", "mJoin"]) assert.ok(!has(document, id), `${id} 숨김`);
+  const reserve = document.getElementById("bgf-reserve");
+  assert.ok(reserve && !reserve.hidden, "예약 버튼");
+  assert.equal(reserve.textContent, "예약");
+  assert.ok(reserve.parentElement === document.body);
+  assert.equal(window.getComputedStyle(document.body).visibility, "hidden", "나머지는 모두 숨김");
+  for (const id of ["menuBtn", "bodyDaily", "bodyLecture", "hLogout"]) assert.ok(!has(document, id), `${id} 숨김`);
+  assert.ok(!document.getElementById("menuBtn").classList.contains("bgf-center"), "메뉴 버튼은 가운데로 옮기지 않음");
 
-  assert.ok(!document.getElementById("menuBtn").classList.contains("bgf-center"));
-
-  // 메뉴를 닫으면 다시 숨기고, 메뉴 버튼은 다시 가운데로
-  document.getElementById("allmenu").style.display = "none";
-  document.getElementById("menuBtn").classList.remove("close");
-  await settle(window, 300);
-  assert.ok(!has(document, "mDaily"));
-  assert.ok(document.getElementById("menuBtn").classList.contains("bgf-center"));
-  assert.ok(!document.getElementById("menuBtn").classList.contains("bgf-back"));
-  assert.equal(document.getElementById("menuBtn").dataset.bgfText, "예약");
+  let dailyClicked = 0;
+  document.getElementById("bodyDaily").addEventListener("click", (e) => { e.preventDefault(); dailyClicked++; });
+  reserve.click();
+  await settle(window, 50);
+  assert.equal(dailyClicked, 1, "진짜 일일입장(1회)을 누름");
+  assert.equal(document.getElementById("bodyDaily").textContent, "일일입장(1회)", "사이트 글자는 그대로");
 });
 
 test("로그인 페이지: [로그인] 버튼으로 와도 통합 로그인은 누르지 않고, 그 버튼만 남김", async () => {
