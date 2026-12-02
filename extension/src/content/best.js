@@ -38,9 +38,25 @@
   //  - 로그인 상태면 로그인 2 대신 메뉴 안의 "일일입장"을 "예약"이라는 글자로 보임
   const MENU_RE = /전체\s*메뉴|메뉴\s*(열기|보기|버튼)?$|^menu$|all.?menu|btn.?menu|menu.?btn|menu.?open|m.?menu|hamburger|gnb.?(open|btn)|nav.?(open|btn|toggle)|sitemap.?open/i;
 
-  function rendered(el) {
+  /** 실제로 그려졌는가: 크기가 있고, overflow 로 잘린 조상(닫힌 메뉴 탭은 높이 0 + overflow:hidden) 밖이 아님 */
+  function laidOut(el) {
     const r = el.getBoundingClientRect();
     if (!r || r.width <= 0 || r.height <= 0) return false;
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.display === "none" || cs.opacity === "0") return false;
+      if (/(hidden|clip|auto|scroll)/.test(cs.overflow + cs.overflowX + cs.overflowY)) {
+        const p = n.getBoundingClientRect();
+        if (r.bottom <= p.top || r.top >= p.bottom || r.right <= p.left || r.left >= p.right) return false;
+      }
+    }
+    return true;
+  }
+
+  /** 지금 화면 안에 보이는가 */
+  function rendered(el) {
+    if (!laidOut(el)) return false;
+    const r = el.getBoundingClientRect();
     const vw = window.innerWidth || document.documentElement.clientWidth;
     const vh = window.innerHeight || document.documentElement.clientHeight;
     return r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw;
@@ -51,19 +67,30 @@
       if (el.closest("#skip, .skip, #skipNav, #skipnav, .bgf-ui")) return false;
       const img = el.querySelector("img[alt]");
       const hay = [B.labelOf(el), el.getAttribute("aria-label"), el.title, img && img.alt, el.id, typeof el.className === "string" ? el.className : ""].filter(Boolean);
-      if (/바로가기|닫기|close/i.test(hay.join(" "))) return false;
+      const all = hay.join(" ");
+      if (/바로가기/.test(all)) return false;
+      // 부천도시공사 메뉴 버튼은 "전체메뉴 보기/닫기"(열면 X 로 바뀜) — '닫기'만 있고 메뉴가 아닌 버튼은 제외
+      if (/닫기|close/i.test(all) && !/메뉴|menu/i.test(all)) return false;
       return hay.some((h) => MENU_RE.test(B.norm(h)) || /(^|[\s_-])(menu|allmenu|gnb)([\s_-]|$)/i.test(h));
     });
   }
 
+  /** 로그인 2(fmcs/198) 또는 일일이용신청(fmcs/541) 링크 — 주소로만 판단("프로그램 및 일일입장 안내" 같은 글자 오인 방지) */
   function targetLinks(doc, loggedIn) {
-    return [...doc.querySelectorAll("a, button")].filter((el) => {
-      if (el.closest(".bgf-ui")) return false;
-      const t = B.compact(B.labelOf(el));
-      const href = el.getAttribute("href") || "";
-      if (loggedIn) return (/일일입장|일일이용/.test(t) && !/내역|취소/.test(t)) || /\/fmcs\/541(\b|$|\?)/.test(href) || el.dataset.bgfLabel === "예약";
-      return t === "로그인" || /\/fmcs\/198(\b|$|\?)/.test(href);
-    });
+    const re = loggedIn ? /^(https?:\/\/[^/]+)?\/fmcs\/541(\/?$|[?#])/ : /^(https?:\/\/[^/]+)?\/fmcs\/198(\/?$|[?#])/;
+    // 로그아웃 상태: "회원기능" 탭도 같은 주소(/fmcs/198)로 가므로 글자가 "로그인"인 것만
+    return [...doc.querySelectorAll("a[href]")].filter((el) => !el.closest(".bgf-ui") && re.test(el.getAttribute("href")) &&
+      (loggedIn || B.compact(B.labelOf(el)) === "로그인"));
+  }
+
+  /** 메뉴 탭(예: 온라인신청) 링크: target 을 품은 LI 의 첫 링크 */
+  function categoryLinks(target) {
+    const out = [];
+    for (let li = target.parentElement && target.parentElement.closest("li"); li; li = li.parentElement && li.parentElement.closest("li")) {
+      const a = li.querySelector(":scope > a");
+      if (a && a !== target && !a.contains(target)) out.push(a);
+    }
+    return out;
   }
 
   function relabel(el, text) {
@@ -87,17 +114,20 @@
       return homeFallback(loggedIn);
     }
 
-    // 처음부터 화면에 보이던 로그인/일일입장 링크(헤더 등)는 메뉴 안의 것이 아니므로 제외
-    const initial = new Set(targetLinks(document, loggedIn).filter(rendered));
+    // 처음부터 그려져 있던 링크(헤더·본문의 것)는 메뉴 안의 것이 아니므로 제외. 메뉴 안의 링크는 닫힌 상태에서 크기 0 이거나 잘려 있음
+    const initial = new Set(targetLinks(document, loggedIn).filter(laidOut));
 
     // 바뀐 것만 고친다(클래스를 매번 지웠다 붙이면 MutationObserver 가 다시 불려 무한 반복)
     const update = () => {
       const want = new Set(menuButtons(document).filter(rendered));
-      const links = targetLinks(document, loggedIn).filter((el) => !initial.has(el) && rendered(el));
+      const targets = targetLinks(document, loggedIn).filter((el) => !initial.has(el));
+      const links = targets.filter(rendered);
       links.forEach((el) => want.add(el));
+      // 로그인 상태: 일일이용신청은 "온라인신청" 탭을 눌러야 보이므로 그 탭도 보이게
+      if (loggedIn) targets.forEach((t) => categoryLinks(t).filter(rendered).forEach((a) => want.add(a)));
       document.querySelectorAll(".bgf-show").forEach((el) => { if (!want.has(el)) el.classList.remove("bgf-show"); });
       want.forEach((el) => { if (!el.classList.contains("bgf-show")) el.classList.add("bgf-show"); });
-      if (loggedIn) links.forEach((el) => relabel(el, "예약"));
+      if (loggedIn) targets.forEach((el) => relabel(el, "예약"));
     };
 
     document.documentElement.classList.add("bgf-spot");
@@ -370,5 +400,5 @@
   main().catch((e) => B.log("오류", e));
 
   // 테스트용 노출
-  globalThis.BGF_BEST = { reserveKeep, loginKeep, chooseOption, menuButtons, targetLinks, main };
+  globalThis.BGF_BEST = { reserveKeep, loginKeep, chooseOption, menuButtons, targetLinks, laidOut, rendered, main };
 })();
