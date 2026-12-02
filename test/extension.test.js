@@ -31,7 +31,7 @@ test("시작 화면(로그인됨, 일일입장(1회) 없음): 가운데 예약�
   assert.equal(btn.textContent, "예약");
   assert.equal(window.getComputedStyle(document.body).visibility, "hidden");
   btn.click();
-  await settle(window, 50);
+  await settle(window, 1000);
   assert.equal(navigations.length, 1, "fmcs/541 로 이동 시도");
 });
 
@@ -91,8 +91,8 @@ test("시작 화면(로그아웃): 처음엔 로그인 1(메뉴 버튼)만, 메�
   assert.equal(store.flow.returnTo, "https://www.best.or.kr/fmcs/1");
 });
 
-test("시작 화면(로그인됨): 가운데 '예약'만, 누르면 본문의 일일입장(1회)을 누름", async () => {
-  const { window, document } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST, before: openMenu });
+test("시작 화면(로그인됨): 가운데 '예약'만, 누르면 본문 일일입장(1회)의 주소로 이동", async () => {
+  const { window, document, navigations } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST, before: openMenu });
   const reserve = document.getElementById("bgf-reserve");
   assert.ok(reserve && !reserve.hidden, "예약 버튼");
   assert.equal(reserve.textContent, "예약");
@@ -101,12 +101,23 @@ test("시작 화면(로그인됨): 가운데 '예약'만, 누르면 본문의 �
   for (const id of ["menuBtn", "bodyDaily", "bodyLecture", "hLogout"]) assert.ok(!has(document, id), `${id} 숨김`);
   assert.ok(!document.getElementById("menuBtn").classList.contains("bgf-center"), "메뉴 버튼은 가운데로 옮기지 않음");
 
-  let dailyClicked = 0;
-  document.getElementById("bodyDaily").addEventListener("click", (e) => { e.preventDefault(); dailyClicked++; });
   reserve.click();
   await settle(window, 50);
-  assert.equal(dailyClicked, 1, "진짜 일일입장(1회)을 누름");
+  assert.equal(navigations.length, 1, "일일입장(1회)의 주소(/fmcs/541)로 이동");
   assert.equal(document.getElementById("bodyDaily").textContent, "일일입장(1회)", "사이트 글자는 그대로");
+});
+
+test("시작 화면(로그인됨, 일일입장(1회)이 주소 없는 버튼): 진짜 버튼을 누르고, 이동이 없으면 예약 화면으로", async () => {
+  const { window, document, navigations } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", {
+    scripts: BEST,
+    before: (w) => w.document.getElementById("bodyDaily").setAttribute("href", "#none")
+  });
+  let dailyClicked = 0;
+  document.getElementById("bodyDaily").addEventListener("click", () => dailyClicked++);
+  document.getElementById("bgf-reserve").click();
+  await settle(window, 1000);
+  assert.equal(dailyClicked, 1, "진짜 버튼을 누름");
+  assert.equal(navigations.length, 1, "이동이 없어서 fmcs/541 로 직접 이동");
 });
 
 test("로그인 페이지: [로그인] 버튼으로 와도 통합 로그인은 누르지 않고, 그 버튼만 남김", async () => {

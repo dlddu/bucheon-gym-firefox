@@ -138,7 +138,16 @@
     if (loggedIn) {
       proxyButton("bgf-reserve", "예약", () => {
         const daily = dailyEntry(document);
-        if (daily) daily.click(); else location.href = RESERVE_PATH;
+        const href = daily && daily.getAttribute("href");
+        B.log("예약 → 일일입장(1회)", daily && daily.outerHTML.slice(0, 200));
+        // 진짜 이동 주소가 있으면 그대로 이동(실기기에서 click() 으로는 이동이 안 되는 경우가 있었음)
+        if (href && !/^\s*(#|javascript:)/i.test(href)) {
+          location.href = new URL(href, location.href).href;
+          return;
+        }
+        // 주소가 없는 버튼이면 진짜 버튼을 누르고, 이동이 일어나지 않으면 예약 화면으로 직접 이동
+        if (daily) daily.click();
+        setTimeout(() => { if (location.pathname.replace(/\/+$/, "") === HOME_PATH) location.href = RESERVE_PATH; }, 800);
       });
       document.documentElement.classList.add("bgf-spot");
       B.setCleanup(document, true);
