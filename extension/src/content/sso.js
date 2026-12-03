@@ -11,8 +11,10 @@
     if (top) B.watchTaps(document);
     const state = await B.getState();
     if (top) B.setCleanup(document, state.settings.cleanup);
-    const r = await B.autoLogin(document, state);
+    // 폼이 이미 있으면 바로 채우고, 늦게 그려지는 경우만 기다린다(그동안 로딩 화면)
+    const r = await B.autoLogin(document, state, { timeoutMs: 4000 });
     B.trace("sso", { status: r.status, form: r.fields ? B.shortName(r.fields.form || r.fields.scope) : null });
+    if (top) B.markReady(document, "sso-" + r.status);
     if (r.status === "no-form" || (r.status === "disabled" && !B.findLoginFields(document))) return;
 
     if (top) B.mountBar(document, { title: "부천 헬스 예약 · 통합 로그인" });
@@ -27,7 +29,8 @@
     B.setCleanup(document, s.cleanup);
   });
 
-  main().catch((e) => { B.log("오류", e); B.trace("error", String((e && e.stack) || e).slice(0, 600)); });
+  main().catch((e) => { B.log("오류", e); B.trace("error", String((e && e.stack) || e).slice(0, 600)); })
+    .finally(() => { if (top) B.markReady(document, "main-end"); });
 
   // 진단 리포트: 로그인 칸을 어떻게 찾았는지(값은 넣지 않음) + sso.css 가 노리는 폼
   B.registerDiag(() => {

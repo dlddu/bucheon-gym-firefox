@@ -108,6 +108,27 @@
   }
   const cleanupOn = (doc) => !doc.documentElement.classList.contains("bgf-off");
 
+  /** 로딩 화면(loading.css) 걷기. 한 번만 기록 */
+  function markReady(doc, why) {
+    const html = doc.documentElement;
+    if (html.classList.contains("bgf-ready")) return;
+    html.classList.add("bgf-ready");
+    trace("ready", { why, ms: Math.round(doc.defaultView.performance.now()) });
+  }
+
+  /** el 안이 바뀌기 시작해 quietMs 동안 조용해지면(=다시 그리기 끝) resolve. 아무 변화가 없으면 maxMs 뒤 */
+  function quietAfterChange(el, { quietMs = 250, maxMs = 2500 } = {}) {
+    return new Promise((resolve) => {
+      if (!el) return resolve("none");
+      const win = el.ownerDocument.defaultView;
+      let t = 0;
+      const done = (why) => { obs.disconnect(); win.clearTimeout(t); win.clearTimeout(max); resolve(why); };
+      const obs = new win.MutationObserver(() => { win.clearTimeout(t); t = win.setTimeout(() => done("settled"), quietMs); });
+      obs.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+      const max = win.setTimeout(() => done("timeout"), maxMs);
+    });
+  }
+
   /** 상단 고정 바: 원래 화면 토글 + 추가 버튼 */
   function mountBar(doc, { title, buttons = [] }) {
     if (doc.getElementById("bgf-bar")) return doc.getElementById("bgf-bar");
@@ -447,7 +468,7 @@
     api, DEFAULT_SETTINGS, HOME_URL, RESERVE_URL, AUTO_SUBMIT_COOLDOWN_MS,
     log, getState, setLocal,
     norm, compact, labelOf, findClickables, findByText, isShown, lowestCommonAncestor, closestWith,
-    setCleanup, cleanupOn, mountBar,
+    setCleanup, cleanupOn, markReady, quietAfterChange, mountBar,
     findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
     autoLogin, toast,
     trace, traceNow, describe, shortName, registerDiag, buildReport, showReport, watchTaps, hitAt

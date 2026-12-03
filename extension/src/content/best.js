@@ -76,7 +76,7 @@
   }
 
   /** 센터·종목을 고정하고 조회. 페이지가 새로 고쳐지는 구조여도 무한 반복하지 않게 30초 가드 */
-  async function presetSelection(doc, settings, parts) {
+  async function presetSelection(doc, settings, parts, { beforeQuery } = {}) {
     const { box } = parts;
     const targets = [settings.center, settings.event].filter(Boolean);
     let changed = false;
@@ -98,6 +98,7 @@
     let queried = false;
     if (query && (changed || Date.now() - last > 30000)) {
       sessionStorage.setItem(key, String(Date.now()));
+      if (beforeQuery) beforeQuery();
       query.click();
       queried = true;
     }
@@ -108,18 +109,24 @@
     const fixed = [state.settings.center, state.settings.event].filter(Boolean).join(" · ");
     const buttons = B.isLoggedIn(document) ? [] : [{ label: "로그인", onClick: () => { location.href = LOGIN_PATH; } }];
     B.mountBar(document, { title: fixed || "부천 헬스 예약", buttons });
-    if (!fixed) return;
+    if (!fixed) return B.markReady(document, "reserve-no-preset");
 
     const parts = reserveParts(document);
     B.trace("reserve-page", { box: B.shortName(parts.box), query: B.shortName(parts.query) });
-    const res = await presetSelection(document, state.settings, parts);
+    // 조회를 누르기 직전부터 달력·시간표 영역을 지켜보고, 다시 그려지기가 끝나면 로딩 화면을 걷는다
+    let redrawn = null;
+    const res = await presetSelection(document, state.settings, parts, {
+      beforeQuery: () => { redrawn = B.quietAfterChange(document.getElementById("resveList") || document.body); }
+    });
     B.trace("preset", res);
+    if (redrawn) B.trace("query-redraw", { result: await redrawn });
     if (res.ok) {
       // 고정했으니 선택 상자는 숨김(reserve.css). "원래 화면"으로 다시 볼 수 있음
       document.documentElement.classList.add("bgf-preset-ok");
     } else {
       B.toast(document, `"${res.missing}" 항목을 찾지 못해 자동 선택하지 못했습니다. 직접 골라 주세요.`);
     }
+    B.markReady(document, res.ok ? "preset" : "preset-failed");
   }
 
   // ---------------- 공통 ----------------
@@ -133,8 +140,9 @@
       referrer: document.referrer ? document.referrer.split("?")[0] : ""
     });
     if (path === RESERVE_PATH) return onReservePage(state);
-    if (path === HOME_PATH) return B.mountBar(document, { title: "부천 헬스 예약" });
-    if (path === LOGIN_PATH) return B.mountBar(document, { title: "부천 헬스 예약 · 로그인" });
+    if (path === HOME_PATH) B.mountBar(document, { title: "부천 헬스 예약" });
+    if (path === LOGIN_PATH) B.mountBar(document, { title: "부천 헬스 예약 · 로그인" });
+    B.markReady(document, "page");
   }
 
   // 팝업에서 "화면 정리"를 바꾸면 즉시 반영
@@ -144,7 +152,9 @@
     B.setCleanup(document, s.cleanup);
   });
 
-  main().catch((e) => { B.log("오류", e); B.trace("error", String((e && e.stack) || e).slice(0, 600)); });
+  // 오류가 나도 로딩 화면에 갇히지 않게
+  main().catch((e) => { B.log("오류", e); B.trace("error", String((e && e.stack) || e).slice(0, 600)); })
+    .finally(() => B.markReady(document, "main-end"));
 
   // ---------------- 진단 리포트: CSS 가 노리는 요소가 실제로 있는지 ----------------
   function selectorHealth(doc) {
@@ -177,6 +187,7 @@
       path,
       off: document.documentElement.classList.contains("bgf-off"),
       presetOk: document.documentElement.classList.contains("bgf-preset-ok"),
+      ready: document.documentElement.classList.contains("bgf-ready"),
       viewport: [window.innerWidth, window.innerHeight],
       homeMedia: window.matchMedia ? window.matchMedia("(max-width: 1060px)").matches : null,
       selectors: selectorHealth(document)

@@ -52,6 +52,7 @@
         "https://best.or.kr/fmcs/1?*"
       ],
       "css": [
+        "src/content/loading.css",
         "src/content/home.css"
       ],
       "run_at": "document_start"
@@ -64,6 +65,7 @@
         "https://best.or.kr/fmcs/198?*"
       ],
       "css": [
+        "src/content/loading.css",
         "src/content/login.css"
       ],
       "run_at": "document_start"
@@ -76,6 +78,7 @@
         "https://best.or.kr/fmcs/541?*"
       ],
       "css": [
+        "src/content/loading.css",
         "src/content/reserve.css"
       ],
       "run_at": "document_start"
@@ -100,6 +103,15 @@
       ],
       "css": [
         "src/content/sso.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://sso.bucheon.go.kr/sso/usr/bucheon/login*"
+      ],
+      "css": [
+        "src/content/loading.css"
       ],
       "run_at": "document_start"
     }

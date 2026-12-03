@@ -28,6 +28,7 @@ test("시작 화면: 바만 붙이고, 아무것도 누르거나 이동하지 �
   assert.deepEqual(clicks, []);
   assert.deepEqual(navigations, []);
   assert.equal(document.querySelectorAll(".bgf-proxy, #bgf-home").length, 0);
+  assert.ok(document.documentElement.classList.contains("bgf-ready"), "로딩 화면 걷힘");
   assert.ok(!("flow" in store), "로그인 후 복귀용 기록 없음");
 });
 
@@ -80,6 +81,7 @@ test("SSO: 저장된 아이디·비밀번호 자동 입력, 기본값은 로그�
   assert.equal(document.getElementById("userPw").value, "s3cret!");
   assert.deepEqual(clicks, []);
   assert.ok(document.getElementById("bgf-bar"));
+  assert.ok(document.documentElement.classList.contains("bgf-ready"), "자동 입력 후 로딩 화면 걷힘");
 });
 
 test("SSO(실제 구조): #login_id·#login_pwd 에 입력", async () => {
@@ -136,7 +138,7 @@ const realSite = (calls) => (w) => {
 
 test("예약 화면(실제 구조): 센터·종목을 골라 조회하고 html.bgf-preset-ok(선택 상자 숨김)", async () => {
   const calls = [];
-  const { document } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", {
+  const { document, store } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", {
     scripts: BEST, before: realSite(calls), wait: 3500
   });
   assert.deepEqual(calls, ["center:소사국민체육센터", "event:헬스프로그램", "search"]);
@@ -145,6 +147,10 @@ test("예약 화면(실제 구조): 센터·종목을 골라 조회하고 html.b
   assert.ok(document.documentElement.classList.contains("bgf-preset-ok"));
   assert.match(document.querySelector("#bgf-bar strong").textContent, /소사국민체육센터 · 헬스프로그램/);
   assert.ok(barButton(document, "로그인"), "로그아웃 상태면 바에 로그인 버튼");
+  assert.ok(document.documentElement.classList.contains("bgf-ready"));
+  const ready = store.debugLog.find((e) => e.type === "ready");
+  assert.equal(ready.data.why, "preset");
+  assert.ok(store.debugLog.findIndex((e) => e.type === "preset") < store.debugLog.findIndex((e) => e.type === "ready"), "조회 뒤에 걷힘");
 });
 
 test("예약 화면(select 구조): 선택 상자 값을 바꾸고 조회", async () => {
@@ -177,6 +183,7 @@ test("예약 화면: 센터를 못 찾으면 안내만, 선택 상자는 그대�
   const { document } = await load("home_real_out.html", "https://www.best.or.kr/fmcs/541", { scripts: BEST, wait: 5000 });
   assert.ok(!document.documentElement.classList.contains("bgf-preset-ok"));
   assert.match(document.querySelector(".bgf-toast").textContent, /소사국민체육센터/);
+  assert.ok(document.documentElement.classList.contains("bgf-ready"), "실패해도 로딩 화면은 걷힘");
 });
 
 // ---------------- 진단 ----------------

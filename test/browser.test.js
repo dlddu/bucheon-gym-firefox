@@ -275,8 +275,9 @@ test("바·리포트 같은 확장 UI 는 정리된 화면에서도 보임", { s
 // ---------------- CSS + content script 함께 (v0.2.0 회귀: body 가 visibility:hidden 이라 입력칸을 "안 보임"으로 판단해 자동 입력이 멈춤) ----------------
 
 test("통합 로그인(CSS 적용 상태): 저장된 아이디·비밀번호 자동 입력 + 아래 바", { skip }, async () => {
-  const page = await open("https://sso.bucheon.go.kr/sso/usr/bucheon/login/view", { styles: css("base", "sso") });
+  const page = await open("https://sso.bucheon.go.kr/sso/usr/bucheon/login/view", { styles: css("loading", "base", "sso") });
   await runContent(page, ["common", "sso"], { credentials: { id: "gymuser", pw: "s3cret!" } });
+  assert.ok(await page.evaluate(() => document.documentElement.classList.contains("bgf-ready")), "자동 입력 후 로딩 화면 걷힘");
   assert.equal(await page.inputValue("#login_id"), "gymuser");
   assert.equal(await page.inputValue("#login_pwd"), "s3cret!");
   const bar = await probe(page, "#bgf-bar button");
@@ -289,8 +290,9 @@ test("통합 로그인(CSS 적용 상태): 저장된 아이디·비밀번호 자
 test("시작·로그인·예약 화면(CSS 적용 상태): 아래 바가 보이고 누를 수 있음", { skip }, async () => {
   for (const p of ["/fmcs/1", "/fmcs/198", "/fmcs/541"]) {
     const name = { "/fmcs/1": "home", "/fmcs/198": "login", "/fmcs/541": "reserve" }[p];
-    const page = await open("https://www.best.or.kr" + p, { styles: css("base", name) });
+    const page = await open("https://www.best.or.kr" + p, { styles: css("loading", "base", name) });
     await runContent(page, ["common", "best"], { settings: { center: "", event: "" } }, 800);
+    assert.ok(await page.evaluate(() => document.documentElement.classList.contains("bgf-ready")), `${p} 로딩 화면 걷힘`);
     const bar = await probe(page, "#bgf-bar button:last-of-type");
     assert.ok(bar && bar.visibility === "visible" && bar.hit, `${p} 바: ${JSON.stringify(bar)}`);
     await tap(page, bar.cx, bar.cy); // 원래 화면
@@ -300,7 +302,7 @@ test("시작·로그인·예약 화면(CSS 적용 상태): 아래 바가 보이�
 });
 
 test("예약 화면(CSS 적용 상태): 센터·종목 자동 선택 + 조회 → 선택 상자 숨김", { skip }, async () => {
-  const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("base", "reserve") });
+  const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("loading", "base", "reserve") });
   await page.evaluate(() => {
     // 실제 사이트 동작 흉내: 센터 클릭 → li.on + 종목 목록, 종목 → li.on, 조회 → 시간표
     window.__calls = [];
@@ -316,14 +318,48 @@ test("예약 화면(CSS 적용 상태): 센터·종목 자동 선택 + 조회 �
         a.parentElement.classList.add("on");
       } else if (a.id === "searchBtn") {
         __calls.push("search");
-        document.getElementById("timeList").innerHTML = '<tr><td><input type="radio" name="time" id="t2"></td><td>2부</td></tr>';
+        // 실제처럼 조회 결과는 서버 응답 뒤(비동기)에 그려진다
+        setTimeout(() => {
+          document.getElementById("timeList").innerHTML = '<tr><td><input type="radio" name="time" id="t2"></td><td>2부</td></tr>';
+          window.__drawnAt = performance.now();
+        }, 600);
       }
     }, true);
   });
-  await runContent(page, ["common", "best"], {}, 3500);
+  // 처음엔 로딩 화면이 가운데를 덮고 있음
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement, "::before").content), '"불러오는 중…"');
+  assert.equal(await page.evaluate(() => document.elementFromPoint(206, 457).tagName), "HTML", "로딩 중엔 사이트를 못 누름");
+  await runContent(page, ["common", "best"], {}, 0);
+  await page.waitForFunction(() => document.documentElement.classList.contains("bgf-ready"), null, { timeout: 8000 });
+  const t = await page.evaluate(() => ({ drawn: window.__drawnAt, radio: !!document.getElementById("t2") }));
+  assert.ok(t.radio && t.drawn, "로딩 화면이 걷힐 때 조회 결과가 이미 그려져 있음");
   assert.deepEqual(await page.evaluate(() => __calls), ["center:소사국민체육센터", "event:헬스프로그램", "search"]);
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".drop_box")).display), "none");
   const radio = await probe(page, "#t2");
   assert.ok(radio.hit, "시간 선택 칸을 누를 수 있음");
+  await page.ctx.close();
+});
+
+test("로딩 화면: JS 가 준비되기 전엔 덮고, JS 가 없어도 8초 뒤 저절로 사라짐", { skip }, async () => {
+  const page = await open("https://www.best.or.kr/fmcs/1", { styles: css("loading", "base", "home") });
+  const cover = () => page.evaluate(() => ({
+    text: getComputedStyle(document.documentElement, "::before").content,
+    vis: getComputedStyle(document.documentElement, "::before").visibility,
+    top: document.elementFromPoint(206, 457).className || document.elementFromPoint(206, 457).tagName
+  }));
+  const a = await cover();
+  assert.equal(a.text, '"불러오는 중…"');
+  assert.equal(a.top, "HTML", "로딩 화면이 덮음");
+  await page.waitForTimeout(8300);
+  const b = await cover();
+  assert.equal(b.vis, "hidden");
+  assert.equal(b.top, "mobile_menu", "8초 뒤엔 로그인 1을 누를 수 있음");
+  await page.ctx.close();
+});
+
+test("로딩 화면: 원래 화면(bgf-off)이면 처음부터 안 보임", { skip }, async () => {
+  const page = await open("https://www.best.or.kr/fmcs/1", { styles: css("loading", "base", "home") });
+  await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement, "::before").content), "none");
   await page.ctx.close();
 });
