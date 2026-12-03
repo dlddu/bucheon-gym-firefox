@@ -1,0 +1,40 @@
+/* 일일이용신청(fmcs/541) — 센터·종목 선택 상자(.drop_box)와 달력·시간표·상품·예약신청(#resveList)만 남긴다.
+ * 안내문(.text_box04), 취소규정 표(#subjectDetail, 조회 때 다시 그려져도 CSS 라 그대로 숨음), 머리말·꼬리말은 숨김.
+ * JS 는 센터·종목 자동 선택 + 조회만 하고, 성공하면 html.bgf-preset-ok 를 붙여 선택 상자도 숨긴다.
+ * #resveList 가 없으면 아무것도 바꾸지 않는다. */
+
+html:not(.bgf-off):has(body #resveList),
+html:not(.bgf-off) body:has(#resveList) {
+  min-width: 0 !important; width: auto !important; overflow-x: hidden !important; background: #f4f6f8 !important;
+}
+html:not(.bgf-off) body:has(#resveList) { margin: 0 !important; padding: 0 0 64px !important; }
+
+/* #resveList·.drop_box 와 그 조상·자손, 확장 UI 를 뺀 전부 숨김 */
+html:not(.bgf-off) body:has(#resveList) *:not(:has(#resveList)):not(#resveList, #resveList *, .drop_box, .drop_box *, .bgf-ui, .bgf-ui *) {
+  display: none !important;
+}
+html:not(.bgf-off).bgf-preset-ok body:has(#resveList) .drop_box { display: none !important; }
+
+/* 조상: 레이아웃 효과 제거 → 가운데 한 열 */
+html:not(.bgf-off) body:has(#resveList) *:has(#resveList) {
+  float: none !important; position: static !important;
+  width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important;
+  transform: none !important; background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
+html:not(.bgf-off) body:has(#resveList) :is(#resveList, .drop_box) {
+  float: none !important; box-sizing: border-box !important;
+  width: auto !important; min-width: 0 !important; max-width: 860px !important;
+  margin: 12px auto !important; padding: 12px !important;
+  background: #fff !important; border-radius: 12px !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .08) !important;
+}
+html:not(.bgf-off) body:has(#resveList) #resveList table { width: 100% !important; table-layout: auto !important; }
+html:not(.bgf-off) body:has(#resveList) #resveList img { max-width: 100%; height: auto; }
+
+/* 주요 버튼 크게 */
+html:not(.bgf-off) body:has(#resveList) :is(#reservationBtn, #searchBtn) {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; min-height: 48px !important; margin: 12px 0 0 !important; padding: 0 18px !important;
+  border-radius: 10px !important; background: #1f6feb !important; color: #fff !important;
+  font-size: 17px !important; font-weight: 700 !important; text-decoration: none !important;
+}

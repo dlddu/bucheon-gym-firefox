@@ -1,4 +1,4 @@
-/* 공용 유틸: 설정 저장소, 텍스트 매칭, 화면 정리(isolate), 자동 입력.
+/* 공용 유틸: 설정 저장소, 텍스트 매칭, 화면 정리 토글(bgf-off), 자동 입력, 진단 기록.
  * 사이트의 정확한 id/class 에 기대지 않고 "텍스트와 구조"로 요소를 찾는다.
  * 핵심 요소를 하나도 못 찾으면 아무것도 숨기지 않는다(fail-safe). */
 (function () {
@@ -7,28 +7,24 @@
   const api = globalThis.browser || globalThis.chrome;
 
   const DEFAULT_SETTINGS = {
-    cleanup: true,        // 예약에 필요 없는 UI 숨기기
+    cleanup: true,        // 화면 정리(CSS). 끄면 html.bgf-off 로 원래 화면
     autoFill: true,       // 저장된 아이디/비밀번호 자동 입력
     autoSubmit: false,    // 입력 후 로그인 버튼까지 자동 클릭
-    autoSsoClick: false,  // 공사 로그인 페이지에서 "통합 로그인" 자동 클릭
-    returnAfterLogin: true, // 로그인 후 시작 화면(fmcs/1)으로 복귀
     center: "소사국민체육센터", // 예약 화면에서 고정할 센터
     event: "헬스프로그램"       // 예약 화면에서 고정할 종목
   };
 
   const HOME_URL = "https://www.best.or.kr/fmcs/1";
   const RESERVE_URL = "https://www.best.or.kr/fmcs/541";
-  const FLOW_TTL_MS = 10 * 60 * 1000;
   const AUTO_SUBMIT_COOLDOWN_MS = 90 * 1000;
 
   const log = (...args) => console.debug("[부천헬스]", ...args);
 
   async function getState() {
-    const data = await api.storage.local.get(["settings", "credentials", "flow", "lastAutoSubmit"]);
+    const data = await api.storage.local.get(["settings", "credentials", "lastAutoSubmit"]);
     return {
       settings: Object.assign({}, DEFAULT_SETTINGS, data.settings || {}),
       credentials: data.credentials || null,
-      flow: data.flow || null,
       lastAutoSubmit: data.lastAutoSubmit || 0
     };
   }
@@ -103,68 +99,17 @@
   }
 
   // ---------- 화면 정리 ----------
-
-  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "TEMPLATE", "BASE", "TITLE", "HEAD"]);
-
-  /**
-   * keep 요소들만 남기고 나머지를 숨긴다.
-   * - root 바깥: root 의 조상마다 형제 요소를 숨김(헤더, 메뉴, 사이드바, 푸터 등)
-   * - root 안쪽: keep 을 포함하지도, keep 안에 있지도 않은 요소를 숨김(안내문, 공유버튼 등)
-   * 숨김은 클래스만 붙이므로 html.bgf-on 을 끄면 원래 화면으로 돌아간다.
-   */
-  function isolate(keepEls, opts = {}) {
-    const keep = [...new Set(keepEls.filter(Boolean))];
-    if (!keep.length) return null;
-    const doc = keep[0].ownerDocument;
-    const root = opts.root && keep.every((k) => opts.root.contains(k)) ? opts.root : lowestCommonAncestor(keep);
-    if (!root || root === doc.documentElement) return null;
-
-    keep.forEach((k) => k.classList.add("bgf-keep", "bgf-block"));
-    root.classList.add("bgf-root");
-
-    // 바깥 정리
-    for (let n = root; n && n !== doc.documentElement; n = n.parentElement) {
-      if (n !== root) n.classList.add("bgf-outer");
-      const parent = n.parentElement;
-      if (!parent) break;
-      for (const sib of parent.children) {
-        if (sib !== n && !SKIP_TAGS.has(sib.tagName) && !sib.classList.contains("bgf-ui")) {
-          sib.classList.add("bgf-hidden");
-        }
-      }
-    }
-
-    // 안쪽 정리 — root 자체가 남길 요소면(남길 요소가 하나뿐인 경우) 안쪽은 통째로 남긴다
-    if (!root.classList.contains("bgf-keep")) (function prune(node) {
-      for (const child of node.children) {
-        if (SKIP_TAGS.has(child.tagName) || child.classList.contains("bgf-keep")) continue;
-        if (child.querySelector(".bgf-keep")) {
-          child.classList.add("bgf-inner");
-          prune(child);
-        } else {
-          child.classList.add("bgf-hidden");
-        }
-      }
-    })(root);
-
-    // 모바일 대응: viewport 가 없으면 추가
-    if (!doc.querySelector('meta[name="viewport"]')) {
-      const m = doc.createElement("meta");
-      m.name = "viewport";
-      m.content = "width=device-width, initial-scale=1";
-      m.dataset.bgf = "1";
-      doc.head && doc.head.appendChild(m);
-    }
-    return root;
-  }
-
+  // 화면 정리는 페이지별 CSS(home.css·login.css·reserve.css·sso.css)가 한다(manifest 가 주소별로 넣음).
+  // 모든 CSS 규칙은 html:not(.bgf-off) 일 때만 적용 → JS 는 "원래 화면" 토글로 bgf-off 만 붙였다 뗀다.
   function setCleanup(doc, on) {
-    doc.documentElement.classList.toggle("bgf-on", !!on);
+    doc.documentElement.classList.toggle("bgf-off", !on);
   }
+  const cleanupOn = (doc) => !doc.documentElement.classList.contains("bgf-off");
 
   /** 상단 고정 바: 원래 화면 토글 + 추가 버튼 */
   function mountBar(doc, { title, buttons = [] }) {
     if (doc.getElementById("bgf-bar")) return doc.getElementById("bgf-bar");
+    if (!doc.body) return null;
     const bar = doc.createElement("div");
     bar.id = "bgf-bar";
     bar.className = "bgf-ui";
@@ -183,13 +128,13 @@
     buttons.forEach((b) => add(b.label, b.onClick));
     add("리포트", () => { trace("report-open"); showReport(doc); });
     const toggle = add("", () => {
-      const on = !doc.documentElement.classList.contains("bgf-on");
+      const on = !cleanupOn(doc);
       setCleanup(doc, on);
       toggle.textContent = on ? "원래 화면" : "정리된 화면";
+      trace("cleanup-toggle", { on });
     });
-    toggle.textContent = doc.documentElement.classList.contains("bgf-on") ? "원래 화면" : "정리된 화면";
+    toggle.textContent = cleanupOn(doc) ? "원래 화면" : "정리된 화면";
     doc.body.appendChild(bar);
-    doc.documentElement.classList.add("bgf-has-bar");
     return bar;
   }
 
@@ -497,10 +442,10 @@
   }
 
   globalThis.BGF = {
-    api, DEFAULT_SETTINGS, HOME_URL, RESERVE_URL, FLOW_TTL_MS, AUTO_SUBMIT_COOLDOWN_MS,
+    api, DEFAULT_SETTINGS, HOME_URL, RESERVE_URL, AUTO_SUBMIT_COOLDOWN_MS,
     log, getState, setLocal,
     norm, compact, labelOf, findClickables, findByText, isShown, lowestCommonAncestor, closestWith,
-    isolate, setCleanup, mountBar,
+    setCleanup, cleanupOn, mountBar,
     findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
     autoLogin, toast,
     trace, traceNow, describe, shortName, registerDiag, buildReport, showReport, watchTaps, hitAt

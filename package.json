@@ -4,7 +4,7 @@
   "private": true,
   "description": "부천도시공사 헬스장 일일이용 예약 도우미 Firefox 확장",
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test test/extension.test.js test/popup.test.js",
     "lint": "web-ext lint --self-hosted --source-dir extension",
     "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest --filename bucheon-gym-firefox-{version}.zip",
     "check": "npm test && npm run lint && npm run build",
@@ -13,10 +13,12 @@
     "logcat": "adb logcat -v time GeckoConsole:V *:S",
     "version": "node scripts/sync-version.mjs && git add extension/manifest.json",
     "release": "npm version patch && git push --follow-tags",
-    "release:minor": "npm version minor && git push --follow-tags"
+    "release:minor": "npm version minor && git push --follow-tags",
+    "test:browser": "node --test test/browser.test.js"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",
+    "playwright-core": "^1.65.2",
     "web-ext": "^10.8.0"
   },
   "license": "MIT"

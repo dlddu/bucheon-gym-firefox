@@ -3,7 +3,7 @@
   "name": "부천 헬스 예약 도우미",
   "short_name": "부천헬스예약",
   "version": "0.1.8",
-  "description": "부천도시공사 일일이용(헬스) 예약 화면을 예약에 필요한 요소만 남기고 정리하고, 저장된 통합회원 아이디·비밀번호를 자동 입력합니다.",
+  "description": "부천도시공사 일일이용(헬스) 예약 화면을 CSS로 예약에 필요한 버튼만 남기고, 센터·종목을 자동 선택하며, 저장된 통합회원 아이디·비밀번호를 자동 입력합니다.",
   "icons": {
     "48": "icons/icon.svg",
     "96": "icons/icon.svg"
@@ -40,9 +40,45 @@
         "src/content/best.js"
       ],
       "css": [
-        "src/content/cleanup.css"
+        "src/content/base.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.best.or.kr/fmcs/1",
+        "https://best.or.kr/fmcs/1",
+        "https://www.best.or.kr/fmcs/1?*",
+        "https://best.or.kr/fmcs/1?*"
+      ],
+      "css": [
+        "src/content/home.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.best.or.kr/fmcs/198",
+        "https://best.or.kr/fmcs/198",
+        "https://www.best.or.kr/fmcs/198?*",
+        "https://best.or.kr/fmcs/198?*"
+      ],
+      "css": [
+        "src/content/login.css"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.best.or.kr/fmcs/541",
+        "https://best.or.kr/fmcs/541",
+        "https://www.best.or.kr/fmcs/541?*",
+        "https://best.or.kr/fmcs/541?*"
+      ],
+      "css": [
+        "src/content/reserve.css"
+      ],
+      "run_at": "document_start"
     },
     {
       "matches": [
@@ -53,10 +89,19 @@
         "src/content/sso.js"
       ],
       "css": [
-        "src/content/cleanup.css"
+        "src/content/base.css"
       ],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://sso.bucheon.go.kr/*"
+      ],
+      "css": [
+        "src/content/sso.css"
+      ],
+      "run_at": "document_start"
     }
   ],
   "browser_action": {

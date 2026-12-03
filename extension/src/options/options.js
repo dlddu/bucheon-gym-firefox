@@ -1,7 +1,7 @@
 "use strict";
 const api = globalThis.browser || globalThis.chrome;
 const DEFAULTS = {
-  cleanup: true, autoFill: true, autoSubmit: false, autoSsoClick: false, returnAfterLogin: true,
+  cleanup: true, autoFill: true, autoSubmit: false,
   center: "소사국민체육센터", event: "헬스프로그램"
 };
 
