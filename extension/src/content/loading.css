@@ -1,0 +1,27 @@
+/* 로딩 화면 — 화면 정리가 끝나기 전 원래 사이트가 잠깐 보이는 것을 가린다.
+ * 문서가 만들어질 때부터(document_start) 덮고, JS 가 준비되면 html.bgf-ready 를 붙여 걷는다.
+ *  - 시작·로그인 화면: 페이지가 준비되면 / 통합 로그인: 자동 입력 후 / 예약: 센터·종목 선택 + 조회 결과가 다 그려진 뒤
+ * JS 가 죽어도 갇히지 않게 8초 뒤엔 CSS 만으로 사라진다. "원래 화면"(bgf-off)이면 안 보인다. */
+
+@keyframes bgf-loading-done { to { visibility: hidden; opacity: 0; } }
+@keyframes bgf-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+html:not(.bgf-off):not(.bgf-ready)::before {
+  content: "불러오는 중…";
+  position: fixed; inset: 0; z-index: 2147483647;
+  display: flex; align-items: center; justify-content: center;
+  box-sizing: border-box; padding-top: 88px;
+  background: #f4f6f8; color: #57606a;
+  font: 600 16px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  visibility: visible; pointer-events: auto;
+  animation: bgf-loading-done 0s linear 8s forwards;
+}
+html:not(.bgf-off):not(.bgf-ready)::after {
+  content: "";
+  position: fixed; left: 50%; top: 50%; z-index: 2147483647;
+  width: 40px; height: 40px; margin-top: -16px; box-sizing: border-box;
+  border: 4px solid #d0d7de; border-top-color: #1f6feb; border-radius: 50%;
+  transform: translate(-50%, -50%);
+  visibility: visible; pointer-events: none;
+  animation: bgf-spin .8s linear infinite, bgf-loading-done 0s linear 8s forwards;
+}
