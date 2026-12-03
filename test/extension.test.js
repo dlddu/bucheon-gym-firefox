@@ -322,3 +322,55 @@ test("진단: 터치/클릭이 어느 요소로 갔는지 기록, 리포트에 �
   assert.ok(Array.isArray(p.center));
   assert.ok("topAtCenter" in p);
 });
+
+// 터치 흉내: touchstart → touchend (jsdom 에는 Touch 생성자가 없어 changedTouches 를 직접 붙인다)
+function touch(window, el, type, x = 100, y = 100) {
+  const e = new window.Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "changedTouches", { value: [{ clientX: x, clientY: y }] });
+  el.dispatchEvent(e);
+  return e;
+}
+
+test("대리 버튼 '예약': click 을 기다리지 않고 touchend 에서 실행, 뒤따르는 click 은 중복 실행 안 함", async () => {
+  const { window, document, store, navigations } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  const reserve = document.getElementById("bgf-reserve");
+  let dailyClicked = 0;
+  document.getElementById("bodyDaily").addEventListener("click", (e) => { e.preventDefault(); dailyClicked++; });
+  touch(window, reserve, "touchstart");
+  const end = touch(window, reserve, "touchend", 103, 101);
+  assert.ok(end.defaultPrevented, "브라우저의 click 합성을 막음");
+  reserve.click(); // 혹시 click 이 와도
+  await settle(window, 400);
+  assert.equal(dailyClicked, 1, "일일입장(1회)을 한 번만 누름");
+  const acts = store.debugLog.filter((e) => e.type === "proxy-activate");
+  assert.deepEqual(acts.map((e) => e.data.via), ["touchend"]);
+  assert.equal(navigations.length, 0);
+});
+
+test("대리 버튼: 손가락을 끌면(스크롤) 실행하지 않음", async () => {
+  const { window, document, store } = await load("home_menu_in.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST });
+  const reserve = document.getElementById("bgf-reserve");
+  let dailyClicked = 0;
+  document.getElementById("bodyDaily").addEventListener("click", (e) => { e.preventDefault(); dailyClicked++; });
+  touch(window, reserve, "touchstart", 100, 100);
+  const end = touch(window, reserve, "touchend", 100, 180);
+  await settle(window, 300);
+  assert.ok(!end.defaultPrevented);
+  assert.equal(dailyClicked, 0);
+  assert.ok(store.debugLog.some((e) => e.type === "proxy-touchend" && e.data.tap === false));
+});
+
+test("대리 버튼 '로그인 2': touchend 에서 진짜 로그인 링크를 누름", async () => {
+  const { window, document, store } = await load("home_menu_out.html", "https://www.best.or.kr/fmcs/1", { scripts: BEST, before: openMenu });
+  document.getElementById("menuBtn").click();
+  await settle(window, 300);
+  const proxy = document.getElementById("bgf-login2");
+  assert.ok(!proxy.hidden);
+  let realClicked = 0;
+  document.getElementById("mLogin").addEventListener("click", (e) => { e.preventDefault(); realClicked++; });
+  touch(window, proxy, "touchstart");
+  touch(window, proxy, "touchend");
+  await settle(window, 300);
+  assert.equal(realClicked, 1);
+  assert.equal(store.flow.intent, "login");
+});

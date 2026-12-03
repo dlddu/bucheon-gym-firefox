@@ -119,13 +119,46 @@
   }
 
   /** 화면(body) 가운데 큰 버튼. 사이트 요소 안에 있으면 transform 조상 때문에 위치가 틀어지므로 body 에 둔다 */
-  function proxyButton(id, text, onClick) {
+  /**
+   * v0.1.7 리포트: 대리 버튼에 touchstart/pointerdown 은 오는데, 손을 뗀 뒤 브라우저가 만드는 click 은
+   * html 로 가 버려(그 순간 그 좌표의 맨 위 요소도 html) 아무 일도 안 일어났다. 사이트의 진짜 버튼은 정상.
+   * touchend 는 손가락이 처음 닿은 요소로 항상 전달되므로, 대리 버튼은 touchend 에서 바로 실행하고
+   * 뒤따르는 click 합성은 막는다. 마우스·키보드용 click 도 남기되 두 번 실행되지 않게 한다.
+   */
+  let touchActive = false; // 손가락이 대리 버튼에 닿아 있는 동안 버튼을 숨기거나 옮기지 않기 위함
+  function proxyButton(id, text, onActivate) {
     const el = document.createElement("button");
     el.type = "button";
     el.id = id;
     el.className = "bgf-ui bgf-proxy";
     el.textContent = text;
-    el.addEventListener("click", onClick);
+    let start = null;
+    let lastFire = 0;
+    const fire = (via) => {
+      const now = Date.now();
+      if (now - lastFire < 800) return;
+      lastFire = now;
+      B.trace("proxy-activate", { id, via });
+      onActivate();
+    };
+    el.addEventListener("touchstart", (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      start = t ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+      touchActive = true;
+    }, { passive: true });
+    el.addEventListener("touchend", (e) => {
+      touchActive = false;
+      const t = e.changedTouches && e.changedTouches[0];
+      const moved = start && t ? Math.hypot(t.clientX - start.x, t.clientY - start.y) : 0;
+      const tap = start && moved < 20 && Date.now() - start.at < 1500;
+      B.trace("proxy-touchend", { id, tap: !!tap, moved: Math.round(moved) });
+      start = null;
+      if (!tap) return;
+      e.preventDefault(); // 엉뚱한 곳(html)으로 가는 click 합성을 막는다
+      fire("touchend");
+    }, { passive: false });
+    el.addEventListener("touchcancel", () => { start = null; touchActive = false; }, { passive: true });
+    el.addEventListener("click", () => fire("click"));
     document.body.appendChild(el);
     return el;
   }
@@ -217,8 +250,11 @@
         lastOpen = open;
         B.trace("menu", { open, menuButtons: menusNow.map(B.shortName), login2: login2 && B.shortName(login2) });
       }
-      proxy.target = login2;
-      if (proxy.el.hidden !== !login2) proxy.el.hidden = !login2;
+      if (!touchActive || login2) proxy.target = login2;
+      if (proxy.el.hidden !== !login2 && !(touchActive && login2 === null && proxy.target)) {
+        proxy.el.hidden = !login2;
+        B.trace("proxy-visibility", { id: proxy.el.id, hidden: !login2, open, links: links.length });
+      }
       if (login2) want.delete(login2); // 원래 자리의 작은 로그인은 숨김(대리 버튼과 중복)
       document.querySelectorAll(".bgf-center").forEach((el) => {
         if (!menusNow.includes(el)) setClass(el, "bgf-center", false);
