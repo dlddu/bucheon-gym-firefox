@@ -366,7 +366,7 @@
    * capture 단계(document 맨 앞)와 bubble 단계(document 맨 끝)를 둘 다 남겨서
    * 중간에 사이트가 막았는지(defaultPrevented, 전달 중단)를 본다.
    */
-  function watchTaps(doc, limit = 40) {
+  function watchTaps(doc, limit = 60) {
     let n = 0;
     const where = (e) => {
       const p = (e.changedTouches && e.changedTouches[0]) || e;
@@ -378,7 +378,7 @@
       const { x, y } = where(e);
       trace("tap", { phase, type: e.type, target: shortName(e.target), x, y, top: hitAt(doc, x, y), prevented: e.defaultPrevented, trusted: e.isTrusted });
     };
-    for (const type of ["touchstart", "pointerdown", "click"]) {
+    for (const type of ["touchstart", "pointerdown", "touchend", "pointerup", "click"]) {
       doc.addEventListener(type, rec("capture"), { capture: true, passive: true });
     }
     doc.addEventListener("click", rec("bubble"), { capture: false, passive: true });
