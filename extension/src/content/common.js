@@ -72,12 +72,14 @@
     return el.tagName === "INPUT" && (el.type || "").toLowerCase() === "hidden";
   }
 
+  /** 화면에 보이는가. visibility 는 상속되므로 요소 자신의 값만 본다
+   *  (조상이 hidden 이어도 자신이 visible 이면 보인다 — 화면 정리 CSS 가 body 를 감추고 폼만 보이게 하는 방식) */
   function isShown(el) {
     if (isHiddenInput(el) || el.hidden || el.disabled) return false;
     const win = el.ownerDocument.defaultView;
+    if (win.getComputedStyle(el).visibility === "hidden") return false;
     for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
-      const cs = win.getComputedStyle(n);
-      if (cs.display === "none" || cs.visibility === "hidden") return false;
+      if (win.getComputedStyle(n).display === "none") return false;
     }
     return true;
   }

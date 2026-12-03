@@ -90,6 +90,32 @@ async function tap(page, x, y) {
 const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 const centered = (p) => near(p.cx, W / 2) && near(p.cy, H / 2);
 
+/** content script(JS)를 CSS 가 적용된 진짜 페이지에서 실행. browser API 는 흉내 */
+async function runContent(page, files, storage = {}, waitMs = 1500) {
+  await page.evaluate((storage) => {
+    const store = JSON.parse(JSON.stringify(storage));
+    const listeners = [];
+    window.browser = {
+      storage: {
+        local: {
+          async get(keys) {
+            const ks = keys == null ? Object.keys(store) : Array.isArray(keys) ? keys : [keys];
+            const out = {};
+            for (const k of ks) if (k in store) out[k] = JSON.parse(JSON.stringify(store[k]));
+            return out;
+          },
+          async set(obj) { Object.assign(store, obj); listeners.forEach((l) => l(obj, "local")); },
+          async remove(k) { delete store[k]; }
+        },
+        onChanged: { addListener: (fn) => listeners.push(fn) }
+      },
+      runtime: { getManifest: () => ({ version: "test" }), onMessage: { addListener() {} } }
+    };
+  }, storage);
+  for (const f of files) await page.addScriptTag({ content: read(`extension/src/content/${f}.js`) });
+  await page.waitForTimeout(waitMs);
+}
+
 const HOME = css("base", "home");
 const DAILY = 'a[style*="5365de"]';
 
@@ -243,5 +269,61 @@ test("바·리포트 같은 확장 UI 는 정리된 화면에서도 보임", { s
   });
   const b = await probe(page, "#bgf-bar button");
   assert.ok(b.hit && b.visibility === "visible", JSON.stringify(b));
+  await page.ctx.close();
+});
+
+// ---------------- CSS + content script 함께 (v0.2.0 회귀: body 가 visibility:hidden 이라 입력칸을 "안 보임"으로 판단해 자동 입력이 멈춤) ----------------
+
+test("통합 로그인(CSS 적용 상태): 저장된 아이디·비밀번호 자동 입력 + 아래 바", { skip }, async () => {
+  const page = await open("https://sso.bucheon.go.kr/sso/usr/bucheon/login/view", { styles: css("base", "sso") });
+  await runContent(page, ["common", "sso"], { credentials: { id: "gymuser", pw: "s3cret!" } });
+  assert.equal(await page.inputValue("#login_id"), "gymuser");
+  assert.equal(await page.inputValue("#login_pwd"), "s3cret!");
+  const bar = await probe(page, "#bgf-bar button");
+  assert.ok(bar && bar.visibility === "visible" && bar.hit, "바 보임: " + JSON.stringify(bar));
+  const form = await probe(page, 'form[name="loginForm"]');
+  assert.ok(near(form.cx, W / 2), "폼은 여전히 가운데");
+  await page.ctx.close();
+});
+
+test("시작·로그인·예약 화면(CSS 적용 상태): 아래 바가 보이고 누를 수 있음", { skip }, async () => {
+  for (const p of ["/fmcs/1", "/fmcs/198", "/fmcs/541"]) {
+    const name = { "/fmcs/1": "home", "/fmcs/198": "login", "/fmcs/541": "reserve" }[p];
+    const page = await open("https://www.best.or.kr" + p, { styles: css("base", name) });
+    await runContent(page, ["common", "best"], { settings: { center: "", event: "" } }, 800);
+    const bar = await probe(page, "#bgf-bar button:last-of-type");
+    assert.ok(bar && bar.visibility === "visible" && bar.hit, `${p} 바: ${JSON.stringify(bar)}`);
+    await tap(page, bar.cx, bar.cy); // 원래 화면
+    assert.ok(await page.evaluate(() => document.documentElement.classList.contains("bgf-off")), `${p} 원래 화면 토글`);
+    await page.ctx.close();
+  }
+});
+
+test("예약 화면(CSS 적용 상태): 센터·종목 자동 선택 + 조회 → 선택 상자 숨김", { skip }, async () => {
+  const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("base", "reserve") });
+  await page.evaluate(() => {
+    // 실제 사이트 동작 흉내: 센터 클릭 → li.on + 종목 목록, 종목 → li.on, 조회 → 시간표
+    window.__calls = [];
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest("a");
+      if (!a) return;
+      if (/^BCS/.test(a.id)) {
+        __calls.push("center:" + a.textContent);
+        a.parentElement.classList.add("on");
+        document.getElementById("subjectList").innerHTML = '<li><a href="#none" id="02">수영프로그램</a></li><li><a href="#none" id="03">헬스프로그램</a></li>';
+      } else if (a.id === "03" || a.id === "02") {
+        __calls.push("event:" + a.textContent);
+        a.parentElement.classList.add("on");
+      } else if (a.id === "searchBtn") {
+        __calls.push("search");
+        document.getElementById("timeList").innerHTML = '<tr><td><input type="radio" name="time" id="t2"></td><td>2부</td></tr>';
+      }
+    }, true);
+  });
+  await runContent(page, ["common", "best"], {}, 3500);
+  assert.deepEqual(await page.evaluate(() => __calls), ["center:소사국민체육센터", "event:헬스프로그램", "search"]);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".drop_box")).display), "none");
+  const radio = await probe(page, "#t2");
+  assert.ok(radio.hit, "시간 선택 칸을 누를 수 있음");
   await page.ctx.close();
 });
