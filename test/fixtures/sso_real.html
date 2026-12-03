@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- sso.bucheon.go.kr/sso/usr/bucheon/login/view 구조(2026-12-01 확인)를 줄인 모형 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부천시 통합로그인</title>
+<style> body { margin: 0; } .container { will-change: transform; padding: 30px; } </style></head>
+<body>
+<div class="top"><img alt="부천시" width="100" height="30"></div>
+<div class="container"><div class="login_cont">
+  <h2>통합로그인</h2>
+  <form name="loginForm" class="login_form" action="/sso/usr/bucheon/login/proc" method="post">
+    <input type="hidden" name="csrf" value="x">
+    <input type="text" id="login_id" name="login_id" placeholder="아이디">
+    <input type="password" id="login_pwd" name="login_pwd" placeholder="비밀번호">
+    <a href="#" onclick="return false;"><img alt="로그인" width="80" height="30"></a>
+  </form>
+  <div class="keypad"><input type="checkbox" id="chk_npkey"><label for="chk_npkey">키보드 보안</label></div>
+</div><div class="banner">공지사항 배너</div></div>
+<div class="footer">(C) Bucheon City</div>
+</body></html>

@@ -1,0 +1,36 @@
+/* 로그인 화면(fmcs/198) — "통합 로그인 바로가기"(로그인 3) 카드만 화면 가운데에 남긴다. JS 없음, 자동 클릭 없음.
+ * 카드 = a.btn_tlog 를 담은 fieldset(“회원 로그인” 제목·찾기/가입 링크 포함).
+ * 구조가 바뀌어 a.btn_tlog 가 없으면 아무것도 바꾸지 않는다. */
+
+html:not(.bgf-off):has(body fieldset a.btn_tlog) { background: #f4f6f8 !important; }
+html:not(.bgf-off) body:has(fieldset a.btn_tlog) { visibility: hidden !important; background: #f4f6f8 !important; overflow: hidden !important; }
+
+html:not(.bgf-off) body fieldset:has(a.btn_tlog) {
+  visibility: visible !important;
+  position: fixed !important;
+  left: 50% !important; top: calc(50% - 24px) !important; right: auto !important; bottom: auto !important; /* 아래 바 48px 만큼 위로 */
+  transform: translate(-50%, -50%) !important;
+  box-sizing: border-box !important;
+  width: min(92vw, 420px) !important; max-height: calc(100vh - 72px) !important; overflow: auto !important;
+  margin: 0 !important; padding: 20px 16px !important;
+  background: #fff !important; border: 0 !important; border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .1) !important;
+  z-index: 2147483000 !important; opacity: 1 !important;
+}
+html:not(.bgf-off) body fieldset:has(a.btn_tlog) * { visibility: visible !important; }
+html:not(.bgf-off) body fieldset:has(a.btn_tlog) legend { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; }
+
+/* 바로가기 버튼 크게 */
+html:not(.bgf-off) body fieldset a.btn_tlog {
+  display: flex !important; align-items: center !important; justify-content: center !important; gap: 8px;
+  box-sizing: border-box !important; width: 100% !important; min-height: 56px !important; margin: 12px 0 !important;
+  border-radius: 12px !important; text-decoration: none !important;
+}
+
+/* fixed 가 화면 기준이 되도록 조상의 고정 기준 상자 효과 제거(조상은 투명) */
+html:not(.bgf-off) body *:has(fieldset a.btn_tlog) {
+  transform: none !important; translate: none !important; scale: none !important; rotate: none !important;
+  perspective: none !important; filter: none !important; backdrop-filter: none !important;
+  will-change: auto !important; contain: none !important; container-type: normal !important;
+  content-visibility: visible !important; clip-path: none !important; mask: none !important; opacity: 1 !important;
+}

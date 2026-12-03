@@ -17,6 +17,9 @@ jobs:
       - run: npm ci
       - name: Unit tests
         run: npm test
+      # 화면 정리 CSS 를 진짜 브라우저 엔진으로 검사(러너에 설치된 Chrome 사용)
+      - name: CSS tests (headless Chrome)
+        run: npm run test:browser
       - name: web-ext lint
         run: npx web-ext lint --self-hosted --source-dir extension --output text
       - name: Build (unsigned)

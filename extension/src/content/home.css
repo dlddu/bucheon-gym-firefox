@@ -1,0 +1,99 @@
+/* 시작 화면(fmcs/1, 모바일 레이아웃) — 사이트의 진짜 버튼만 보이게 하고 가운데로 옮긴다. JS 없음.
+ *  로그아웃: 메뉴 버튼(☰) = "로그인 1" → 메뉴가 열리면 메뉴 버튼은 오른쪽 위 "← 뒤로가기",
+ *            메뉴 안 로그인 링크(#process_login) = 가운데 "로그인 2"
+ *  로그인:   본문의 일일입장(1회) 링크(/fmcs/541) = 가운데 "예약"
+ * 로그인 여부는 메뉴 안 로그인 링크(→ /fmcs/198)가 있는지로 판단(로그인하면 사라짐).
+ * 사이트 구조가 바뀌어 .mobile_menu 가 없으면 아무것도 바꾸지 않는다. */
+
+@media (max-width: 1060px) {
+  /* 나머지는 투명하게(배치는 그대로 두어 사이트 스크립트가 깨지지 않게) */
+  html:not(.bgf-off):has(body .mobile_menu) { background: #f4f6f8 !important; }
+  html:not(.bgf-off) body:has(.mobile_menu) { visibility: hidden !important; background: #f4f6f8 !important; }
+
+  /* ---- 공통 모양: 가운데 큰 파란 버튼 ---- */
+  html:not(.bgf-off) body:has(#process_login[href*="/fmcs/198"]) .mobile_menu:not(.close),
+  html:not(.bgf-off) body:has(.mobile_menu.close) #process_login[href*="/fmcs/198"],
+  html:not(.bgf-off) body:has(.mobile_menu):not(:has(#process_login[href*="/fmcs/198"])) a[href$="/fmcs/541"]:not([id^="topmenu_id"]):not(.lecture):not(nav a):not(header a):not(#header a) {
+    visibility: visible !important;
+    position: fixed !important;
+    left: 50% !important; top: 50% !important; right: auto !important; bottom: auto !important;
+    transform: translate(-50%, -50%) !important; translate: none !important; scale: none !important; rotate: none !important;
+    width: min(80vw, 320px) !important; height: 110px !important; min-width: 0 !important; max-width: none !important;
+    margin: 0 !important; padding: 0 !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    background: #1f6feb !important; border: 0 !important; border-radius: 20px !important;
+    box-shadow: 0 6px 20px rgba(31, 111, 235, .35) !important;
+    text-indent: 0 !important; overflow: visible !important; opacity: 1 !important; clip: auto !important; clip-path: none !important;
+    font-size: 0 !important; color: transparent !important; outline: none !important; text-decoration: none !important;
+    -webkit-tap-highlight-color: transparent; z-index: 2147483000 !important; cursor: pointer; pointer-events: auto !important;
+    touch-action: manipulation !important; /* 더블탭 확대 대기 없이 바로 누름 */
+  }
+  html:not(.bgf-off) body:has(#process_login[href*="/fmcs/198"]) .mobile_menu:not(.close) > *,
+  html:not(.bgf-off) body:has(.mobile_menu.close) #process_login[href*="/fmcs/198"] > *,
+  html:not(.bgf-off) body:has(.mobile_menu):not(:has(#process_login[href*="/fmcs/198"])) a[href$="/fmcs/541"]:not([id^="topmenu_id"]):not(.lecture):not(nav a):not(header a):not(#header a) > * {
+    display: none !important;
+  }
+  html:not(.bgf-off) body:has(#process_login[href*="/fmcs/198"]) .mobile_menu:not(.close)::before,
+  html:not(.bgf-off) body:has(.mobile_menu.close) #process_login[href*="/fmcs/198"]::before,
+  html:not(.bgf-off) body:has(.mobile_menu):not(:has(#process_login[href*="/fmcs/198"])) a[href$="/fmcs/541"]:not([id^="topmenu_id"]):not(.lecture):not(nav a):not(header a):not(#header a)::before {
+    display: none !important; content: none !important;
+  }
+  html:not(.bgf-off) body:has(#process_login[href*="/fmcs/198"]) .mobile_menu:not(.close)::after,
+  html:not(.bgf-off) body:has(.mobile_menu.close) #process_login[href*="/fmcs/198"]::after,
+  html:not(.bgf-off) body:has(.mobile_menu):not(:has(#process_login[href*="/fmcs/198"])) a[href$="/fmcs/541"]:not([id^="topmenu_id"]):not(.lecture):not(nav a):not(header a):not(#header a)::after {
+    display: block !important;
+    position: static !important; width: auto !important; height: auto !important; margin: 0 !important;
+    background: none !important; border: 0 !important; transform: none !important;
+    color: #fff !important; visibility: visible !important;
+    font: 700 34px/1 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    letter-spacing: 0 !important; text-indent: 0 !important; white-space: nowrap !important;
+  }
+  html:not(.bgf-off) body:has(#process_login[href*="/fmcs/198"]) .mobile_menu:not(.close)::after { content: "로그인 1" !important; }
+  html:not(.bgf-off) body:has(.mobile_menu.close) #process_login[href*="/fmcs/198"]::after { content: "로그인 2" !important; }
+  html:not(.bgf-off) body:has(.mobile_menu):not(:has(#process_login[href*="/fmcs/198"])) a[href$="/fmcs/541"]:not([id^="topmenu_id"]):not(.lecture):not(nav a):not(header a):not(#header a)::after { content: "예약" !important; }
+
+  /* ---- 메뉴가 열려 있을 때 메뉴 버튼(사이트의 X) = 오른쪽 위 "← 뒤로가기" ---- */
+  html:not(.bgf-off) body .mobile_menu.close {
+    visibility: visible !important;
+    position: fixed !important;
+    top: 8px !important; right: 8px !important; left: auto !important; bottom: auto !important;
+    transform: none !important; translate: none !important;
+    width: auto !important; height: 44px !important; min-width: 0 !important;
+    margin: 0 !important; padding: 0 16px !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    background: #0d1117 !important; border: 0 !important; border-radius: 22px !important;
+    text-indent: 0 !important; overflow: visible !important; opacity: 1 !important;
+    font-size: 0 !important; color: transparent !important; outline: none !important;
+    -webkit-tap-highlight-color: transparent; z-index: 2147483000 !important; cursor: pointer;
+    touch-action: manipulation !important;
+  }
+  html:not(.bgf-off) body .mobile_menu.close > * { display: none !important; }
+  html:not(.bgf-off) body .mobile_menu.close::before { display: none !important; content: none !important; }
+  html:not(.bgf-off) body .mobile_menu.close::after {
+    display: block !important; content: "← 뒤로가기" !important;
+    position: static !important; width: auto !important; height: auto !important;
+    background: none !important; transform: none !important;
+    color: #fff !important; visibility: visible !important; white-space: nowrap !important;
+    font: 700 16px/1 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif !important;
+    letter-spacing: 0 !important; text-indent: 0 !important;
+  }
+
+  /* 사이트 포커스 테두리·눌림 효과 제거 */
+  html:not(.bgf-off) body .mobile_menu:focus, html:not(.bgf-off) body .mobile_menu:focus-visible,
+  html:not(.bgf-off) body #process_login:focus, html:not(.bgf-off) body #process_login:focus-visible,
+  html:not(.bgf-off) body a[href$="/fmcs/541"]:focus, html:not(.bgf-off) body a[href$="/fmcs/541"]:focus-visible {
+    outline: none !important;
+  }
+
+  /* ---- position:fixed 가 화면 기준이 되도록 조상의 "고정 기준 상자" 효과 제거 ----
+   * transform·filter·will-change·contain 등이 있는 조상 안에서는 fixed 가 그 조상 기준이 되어
+   * 버튼이 엉뚱한 곳(왼쪽 위 등)에 놓인다. 조상은 어차피 투명이라 모양은 안 바뀐다. */
+  html:not(.bgf-off) body:has(.mobile_menu.close) *:has(#process_login[href*="/fmcs/198"]),
+  html:not(.bgf-off) body:has(.mobile_menu):not(:has(#process_login[href*="/fmcs/198"])) *:has(a[href$="/fmcs/541"]:not([id^="topmenu_id"]):not(.lecture):not(nav a):not(header a):not(#header a)) {
+    transform: none !important; translate: none !important; scale: none !important; rotate: none !important;
+    perspective: none !important; filter: none !important; backdrop-filter: none !important;
+    will-change: auto !important; contain: none !important; container-type: normal !important;
+    content-visibility: visible !important; clip-path: none !important; mask: none !important;
+    opacity: 1 !important;
+  }
+}

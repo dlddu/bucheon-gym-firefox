@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- 실제 www.best.or.kr/fmcs/1 모바일 구조(2026-12-02 확인)를 줄인 모형, 로그아웃 상태.
+     메뉴 패널은 transform·will-change·filter 가 있어 그 안의 position:fixed 가 패널 기준이 되는 문제를 재현한다 -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부천도시공사</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  #header { position: relative; height: 60px; background: #fff; }
+  .lecture { display: none; }
+  .call_mobile_gnb { position: absolute; right: 10px; top: 10px; }
+  .mobile_menu { width: 40px; height: 40px; text-indent: -9999px; overflow: hidden; border: 0; background: #333; }
+  .mobile_menu.close { position: fixed; right: 10px; top: 10px; z-index: 1001; }
+  #allmenu { position: fixed; top: 0; right: 0; width: 80%; height: 100%; background: #fff; z-index: 1000;
+             transform: translateX(100%); will-change: transform; filter: drop-shadow(0 0 4px #0003); transition: none; }
+  body.menu_open #allmenu { transform: translateX(0); }
+  #allmenu .member { padding: 60px 20px 10px; }
+  #process_login { display: inline-block; padding: 8px 12px; border: 1px solid #ccc; }
+  .menu_topmenu li.cd1 .lb1 { height: 0; overflow: hidden; }
+  .main_swiper { transform: translate3d(0, 0, 0); padding: 20px; }
+  .quick a { display: inline-block; padding: 10px; color: #fff; }
+</style></head>
+<body class="site_fmcs menu_design_main">
+<div id="wrap">
+  <div id="header">
+    <h1><a href="/fmcs/1">부천도시공사</a></h1>
+    <a class="lecture" href="/fmcs/541">일일(1회)</a>
+    <div class="call_mobile_gnb"><button type="button" class="mobile_menu">전체메뉴 보기/닫기</button></div>
+  </div>
+  <div id="allmenu">
+    <div class="member"><a id="process_login" href="/fmcs/198"><span>로그인</span></a></div>
+    <nav><ul class="menu_topmenu">
+      <li class="cd1"><a class="l1" id="topmenu_id_506" href="/fmcs/541">온라인신청</a>
+        <div class="lb1"><ul><li><a id="topmenu_id_509" href="/fmcs/541">일일이용신청</a></li></ul></div></li>
+      <li class="cd1"><a class="l1" id="topmenu_id_526" href="/fmcs/198">회원기능</a></li>
+      <li class="cd1"><a class="l1" id="topmenu_id_255" href="/fmcs/1180">프로그램 및 일일입장 안내</a></li>
+    </ul></nav>
+  </div>
+  <div id="container"><div class="main_swiper"><div class="quick">
+    <a style="background-color:#5365de;" href="/fmcs/541">일일입장(1회)</a>
+    <a style="background-color:#888;" href="/fmcs/271">수강신청</a>
+  </div><p>배너 · 공지사항</p></div></div>
+  <div id="footer">부천시 원미구 소사로 482</div>
+</div>
+<script>
+  document.querySelector(".mobile_menu").addEventListener("click", function () {
+    this.classList.toggle("close");
+    document.body.classList.toggle("menu_open");
+  });
+</script>
+</body></html>

@@ -48,9 +48,7 @@ async function load(fixture, url, { scripts, storage = {}, referrer, sessionStor
   const dom = new JSDOM(read(`test/fixtures/${fixture}`), { url, referrer, runScripts: "outside-only", pretendToBeVisual: true, virtualConsole: vc });
   const { window } = dom;
   opened.push(window);
-  const style = window.document.createElement("style");
-  style.textContent = read("extension/src/content/cleanup.css");
-  window.document.head.appendChild(style);
+  // 화면 정리 CSS 는 jsdom 이 :has 레이아웃을 못 하므로 test/browser.test.js(헤드리스 Chrome)에서 검사한다
   for (const [k, v] of Object.entries(ss)) window.sessionStorage.setItem(k, v);
 
   const mock = mockBrowser(storage);

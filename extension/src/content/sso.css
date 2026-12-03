@@ -1,0 +1,31 @@
+/* 통합 로그인(sso.bucheon.go.kr 로그인 화면) — 로그인 폼만 화면 가운데에 남긴다. JS 는 자동 입력만.
+ * 구조가 바뀌어 form[name=loginForm] 이 없으면 아무것도 바꾸지 않는다. 최상위 창에만 적용(manifest). */
+
+html:not(.bgf-off):has(body form[name="loginForm"]) { background: #f4f6f8 !important; }
+html:not(.bgf-off) body:has(form[name="loginForm"]) { visibility: hidden !important; background: #f4f6f8 !important; overflow: hidden !important; }
+
+html:not(.bgf-off) body form[name="loginForm"] {
+  visibility: visible !important;
+  position: fixed !important;
+  left: 50% !important; top: calc(50% - 24px) !important; right: auto !important; bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  box-sizing: border-box !important;
+  width: min(92vw, 420px) !important; max-height: calc(100vh - 72px) !important; overflow: auto !important;
+  margin: 0 !important; padding: 20px 16px !important;
+  background: #fff !important; border: 0 !important; border-radius: 16px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .1) !important;
+  z-index: 2147483000 !important; opacity: 1 !important;
+}
+html:not(.bgf-off) body form[name="loginForm"] * { visibility: visible !important; }
+html:not(.bgf-off) body form[name="loginForm"] input[type="text"],
+html:not(.bgf-off) body form[name="loginForm"] input[type="password"] {
+  box-sizing: border-box !important; max-width: 100% !important; min-height: 44px !important; font-size: 16px !important; /* 입력 시 자동 확대 방지 */
+}
+html:not(.bgf-off) body form[name="loginForm"] input[type="hidden"] { display: none !important; }
+
+html:not(.bgf-off) body *:has(form[name="loginForm"]) {
+  transform: none !important; translate: none !important; scale: none !important; rotate: none !important;
+  perspective: none !important; filter: none !important; backdrop-filter: none !important;
+  will-change: auto !important; contain: none !important; container-type: normal !important;
+  content-visibility: visible !important; clip-path: none !important; mask: none !important; opacity: 1 !important;
+}
