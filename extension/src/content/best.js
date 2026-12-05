@@ -1,5 +1,6 @@
 /* www.best.or.kr/fmcs/* — 화면 정리는 페이지별 CSS(home·login·reserve.css)가 한다. 이 스크립트는:
  *  - /fmcs/541 일일이용신청: 센터·종목 자동 선택 + 조회 → 성공하면 html.bgf-preset-ok(선택 상자 숨김)
+ *  - /fmcs/541 결제 화면(예약신청 뒤 같은 주소): 숨길 요소 표시(data-bgf-hide) + 약관 동의 자동 체크 + 남은 시간 → html.bgf-pay
  *  - 아래 바("원래 화면" 토글 = html.bgf-off, 진단 리포트)
  *  - 진단 기록(터치·페이지) + 리포트에 "CSS 가 노리는 요소가 실제로 있는지"(selector health)
  * 로그인 후 복귀는 사이트가 스스로 /fmcs/1 로 돌려보내므로 따로 하지 않는다. */
@@ -26,8 +27,14 @@
     [RESERVE_PATH]: {
       list: "#resveList", select: ".drop_box", query: "#searchBtn",
       reserveButton: "#reservationBtn", guide: ".text_box04", rules: "#subjectDetail"
+    },
+    // 결제 화면(같은 주소, html.bgf-pay) — 아래 data-* 는 best.js 가 붙인다
+    [RESERVE_PATH + "#pay"]: {
+      payButton: "[data-bgf-pay-btn]", agree: "[data-bgf-agree]", root: "[data-bgf-pay-root]",
+      hidden: "[data-bgf-hide]", guide: ".text_box04"
     }
   };
+  const isPay = () => document.documentElement.classList.contains("bgf-pay");
 
   // ---------------- 일일이용신청 (fmcs/541): 센터·종목 고정 ----------------
 
@@ -129,6 +136,134 @@
     B.markReady(document, res.ok ? "preset" : "preset-failed");
   }
 
+  // ---------------- 결제 화면 (예약신청 뒤 같은 주소 fmcs/541 로 열림) ----------------
+  // 사이트: "화면 전환·재로그인 시 또는 10분이 지나면 예약 즉시 취소" → 이 화면에서는 절대 이동·새로고침하지 않는다.
+  // 하는 일: 숨길 것에 data-bgf-hide 표시(reserve.css 가 숨김), 결제하기 크게, 약관 동의 자동 체크, 아래 바에 남은 시간.
+  // 결제하기는 누르지 않는다(카드 결제는 사람이). 숨김은 "지금 보이는" 요소에만 붙이므로 나중에 뜨는 결제창(PG) 레이어는 안 가린다.
+  const PAY_LIMIT_MS = 10 * 60 * 1000;
+
+  function payButton(doc) {
+    const scope = doc.getElementById("contents") || doc.body;
+    const list = B.findClickables(scope, ["결제하기"]);
+    return list.find((el) => B.isShown(el)) || list[0] || null;
+  }
+
+  function labelFor(input) {
+    const doc = input.ownerDocument;
+    const esc = globalThis.CSS && CSS.escape ? CSS.escape : (s) => s.replace(/["\\]/g, "\\$&");
+    return (input.id && doc.querySelector(`label[for="${esc(input.id)}"]`)) || input.closest("label") || input.parentElement;
+  }
+
+  /** 자기 글자가 phrase 와 같은(공백 무시) 가장 안쪽 요소. 없으면 phrase 를 포함하는 첫 요소 */
+  function heading(scope, phrase) {
+    const hits = B.findByText(scope, [phrase]).filter((el) => !el.closest(".bgf-ui"));
+    return hits.find((el) => B.compact(B.ownText(el)) === B.compact(phrase)) || hits[0] || null;
+  }
+
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "TEMPLATE", "IFRAME", "FORM", "INPUT", "SELECT", "TEXTAREA"]);
+
+  /** 결제 화면의 요소를 찾아 표시만 한다(숨김·모양은 reserve.css). 반환: 찾은 것 요약 */
+  function preparePayPage(doc, pay) {
+    const win = doc.defaultView;
+    const scope = doc.getElementById("contents") || doc.body;
+    const price = heading(scope, "요금정보");
+    const discount = heading(scope, "할인정보");
+    const payInfo = heading(scope, "결제정보");
+    const agree = [...scope.querySelectorAll('input[type="checkbox"]')].find((cb) => {
+      const l = labelFor(cb);
+      return l && B.compact(l.textContent).includes("동의");
+    }) || null;
+    const keep = [price, payInfo, pay, agree].filter(Boolean);
+
+    const hideable = (el) => {
+      if (SKIP_TAGS.has(el.tagName) || el.closest(".bgf-ui") || el.hasAttribute("data-bgf-hide")) return false;
+      if (keep.some((k) => el === k || el.contains(k))) return false;
+      const cs = win.getComputedStyle(el);
+      return cs.display !== "none" && cs.position !== "fixed" && cs.position !== "absolute";
+    };
+    const hidden = { outside: 0, banner: 0, discount: 0, hint: 0 };
+    const mark = (el, why) => { if (!hideable(el)) return; el.setAttribute("data-bgf-hide", why); hidden[why]++; };
+
+    /** start 를 품은 조각부터 end 를 품은 조각 바로 앞까지(공통 부모 아래 형제들) */
+    const between = (start, end, why) => {
+      if (!start || !end || start.contains(end) || end.contains(start)) return;
+      if (!(start.compareDocumentPosition(end) & 4 /* FOLLOWING */)) return;
+      const lca = B.lowestCommonAncestor([start, end]);
+      const top = (n) => { while (n.parentElement !== lca) n = n.parentElement; return n; };
+      const stop = top(end);
+      for (let el = top(start); el && el !== stop; el = el.nextElementSibling) mark(el, why);
+    };
+
+    // 1) 내용 덩어리(요금정보 ~ 결제하기) 바깥: 머리말·위치 표시·꼬리말 등
+    const root = price ? B.lowestCommonAncestor([price, pay]) : (pay.closest("article") || doc.getElementById("contents"));
+    if (root && root !== doc.body && root.contains(pay) && root !== pay) {
+      root.setAttribute("data-bgf-pay-root", "");
+      for (let cur = root; cur && cur !== doc.body && cur.parentElement; cur = cur.parentElement) {
+        for (const sib of cur.parentElement.children) if (sib !== cur) mark(sib, "outside");
+      }
+    }
+    // 2) 맨 위 빨간 안내(10분·재로그인 시 취소) — 아래 바의 남은 시간으로 대신. 약관 아래 같은 안내는 그대로 둔다
+    const banner = price && B.findByText(scope, ["10분이상경과시"])
+      .find((el) => el.compareDocumentPosition(price) & 4 /* price 가 뒤 */);
+    if (banner) between(banner, price, "banner");
+    // 3) 할인정보(행정감면) — 필요하면 "원래 화면"
+    if (discount && payInfo) between(discount, payInfo, "discount");
+    // 4) "* 좌우로 이동하여 표 내용을 보실 수 있습니다." 안내 줄
+    for (const el of B.findByText(scope, ["좌우로이동하여"])) if (!el.querySelector("table")) mark(el, "hint");
+
+    pay.setAttribute("data-bgf-pay-btn", "");
+    const row = pay.parentElement;
+    if (row && row !== root && row.children.length <= 4 && !row.querySelector("table")) row.setAttribute("data-bgf-pay-row", "");
+    if (agree) {
+      const l = labelFor(agree);
+      const box = l && l !== agree.parentElement && !l.contains(agree) ? B.lowestCommonAncestor([agree, l]) : (l || agree.parentElement);
+      if (box && box !== root) box.setAttribute("data-bgf-agree", "");
+    }
+    return {
+      pay, agree, root,
+      summary: {
+        pay: B.shortName(pay), root: B.shortName(root), agree: B.shortName(agree),
+        found: { price: !!price, discount: !!discount, payInfo: !!payInfo }, hidden
+      }
+    };
+  }
+
+  /** 아래 바에 남은 시간(페이지가 열린 때부터 10분). 2분 남으면 빨간 바 */
+  function startCountdown(doc, bar) {
+    const strong = bar && bar.querySelector("strong");
+    if (!strong) return;
+    const win = doc.defaultView;
+    const start = Date.now() - win.performance.now(); // 예약신청(이 페이지 요청) 시각에 가깝다
+    const tick = () => {
+      const left = PAY_LIMIT_MS - (Date.now() - start);
+      if (left <= 0) {
+        strong.textContent = "결제 시간(10분) 초과 · 예약이 취소됐을 수 있어요";
+        bar.classList.add("bgf-warn");
+        return;
+      }
+      const sec = Math.ceil(left / 1000);
+      strong.textContent = `결제 남은 시간 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+      bar.classList.toggle("bgf-warn", left <= 2 * 60 * 1000);
+      win.setTimeout(tick, (left % 1000) || 1000);
+    };
+    tick();
+  }
+
+  async function onPayPage(state, pay) {
+    const bar = B.mountBar(document, { title: "결제" });
+    const p = preparePayPage(document, pay);
+    document.documentElement.classList.add("bgf-pay");
+    startCountdown(document, bar);
+    let agreed = "none";
+    if (p.agree) {
+      if (p.agree.checked) agreed = "already";
+      else if (!state.settings.autoAgree) agreed = "off";
+      else { p.agree.click(); agreed = p.agree.checked ? "checked" : "click-failed"; }
+    }
+    B.trace("pay-page", Object.assign({ agreed }, p.summary));
+    B.markReady(document, "pay");
+  }
+
   // ---------------- 공통 ----------------
 
   async function main() {
@@ -139,7 +274,13 @@
       path, loggedIn: B.isLoggedIn(document), cleanup: state.settings.cleanup,
       referrer: document.referrer ? document.referrer.split("?")[0] : ""
     });
-    if (path === RESERVE_PATH) return onReservePage(state);
+    if (path === RESERVE_PATH) {
+      // 예약신청을 누르면 같은 주소로 결제 화면이 열린다. 달력(#resveList)이 없고 결제하기가 있으면 결제 화면
+      // (결제 화면은 POST 응답으로 처음부터 그려져 오므로 기다리지 않는다 — 기다리면 예약 화면의 자동 선택이 늦어짐)
+      const pay = !document.getElementById("resveList") && !document.querySelector(".drop_box") && payButton(document);
+      if (pay) return onPayPage(state, pay);
+      return onReservePage(state);
+    }
     if (path === HOME_PATH) B.mountBar(document, { title: "부천 헬스 예약" });
     if (path === LOGIN_PATH) B.mountBar(document, { title: "부천 헬스 예약 · 로그인" });
     B.markReady(document, "page");
@@ -158,7 +299,7 @@
 
   // ---------------- 진단 리포트: CSS 가 노리는 요소가 실제로 있는지 ----------------
   function selectorHealth(doc) {
-    const sels = SELECTORS[path] || {};
+    const sels = SELECTORS[path === RESERVE_PATH && isPay() ? RESERVE_PATH + "#pay" : path] || {};
     const out = {};
     for (const [name, sel] of Object.entries(sels)) {
       let list = [];
@@ -182,6 +323,25 @@
     return out;
   }
 
+  /** 화면 구조 요약(태그#id.class + 자기 글자) — 모르는 화면이 나왔을 때 리포트만으로 구조를 보려고. 입력값은 안 넣음 */
+  function outline(root, { maxDepth = 8, maxLines = 220 } = {}) {
+    const lines = [];
+    const walk = (el, depth) => {
+      if (lines.length >= maxLines || !el || el.nodeType !== 1) return;
+      if (["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "SVG", "svg"].includes(el.tagName) || el.closest(".bgf-ui")) return;
+      const t = B.ownText(el).slice(0, 40);
+      const extra = ["type", "name", "for", "href", "onclick", "data-bgf-hide"].filter((a) => el.hasAttribute(a))
+        .map((a) => `${a}=${String(el.getAttribute(a)).slice(0, 40)}`).join(" ");
+      let disp = "";
+      try { if (el.ownerDocument.defaultView.getComputedStyle(el).display === "none") disp = " [none]"; } catch (e) { /* 무시 */ }
+      lines.push(`${"  ".repeat(depth)}${B.shortName(el)}${extra ? " {" + extra + "}" : ""}${disp}${t ? " — " + t : ""}`);
+      if (depth < maxDepth) for (const c of el.children) walk(c, depth + 1);
+    };
+    walk(root, 0);
+    if (lines.length >= maxLines) lines.push("…(생략)");
+    return lines;
+  }
+
   B.registerDiag(() => ({
     css: {
       path,
@@ -196,9 +356,16 @@
       selected: [...document.querySelectorAll(".drop_box li.on, .drop_box a.on")].map((el) => B.norm(el.textContent).slice(0, 30)),
       timeRadios: document.querySelectorAll("#resveList input[type=radio]").length,
       reservationSection: (() => { const s = document.getElementById("reservationSection"); return s ? getComputedStyle(s).display : null; })()
-    } : undefined
+    } : undefined,
+    pay: path === RESERVE_PATH && isPay() ? (() => {
+      const cb = document.querySelector("[data-bgf-agree] input[type=checkbox]");
+      return { agreeChecked: cb ? cb.checked : null, hiddenCount: document.querySelectorAll("[data-bgf-hide]").length };
+    })() : undefined,
+    // 예약 화면인데 달력이 없을 때(= 처음 보는 화면)와 결제 화면은 구조 요약을 함께 넣는다
+    outline: path === RESERVE_PATH && (isPay() || !document.getElementById("resveList"))
+      ? outline(document.getElementById("contents") || document.body) : undefined
   }));
 
   // 테스트용 노출
-  globalThis.BGF_BEST = { chooseOption, presetSelection, reserveParts, selectorHealth, SELECTORS, main };
+  globalThis.BGF_BEST = { chooseOption, presetSelection, reserveParts, selectorHealth, SELECTORS, main, payButton, preparePayPage, outline };
 })();

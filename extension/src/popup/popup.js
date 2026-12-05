@@ -1,7 +1,7 @@
 "use strict";
 const api = globalThis.browser || globalThis.chrome;
 const DEFAULTS = {
-  cleanup: true, autoFill: true, autoSubmit: false,
+  cleanup: true, autoFill: true, autoSubmit: false, autoAgree: true,
   center: "소사국민체육센터", event: "헬스프로그램"
 };
 const RESERVE_URL = "https://www.best.or.kr/fmcs/1";

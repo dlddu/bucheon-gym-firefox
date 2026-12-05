@@ -186,6 +186,113 @@ test("예약 화면: 센터를 못 찾으면 안내만, 선택 상자는 그대�
   assert.ok(document.documentElement.classList.contains("bgf-ready"), "실패해도 로딩 화면은 걷힘");
 });
 
+// ---------------- 결제 화면(예약신청 뒤 같은 주소) ----------------
+
+const PAY_URL = "https://www.best.or.kr/fmcs/541";
+const payClicks = (bucket) => (w) => w.document.addEventListener("click", (e) => {
+  const a = e.target.closest("a, input");
+  if (a) bucket.push(a.id || a.className || a.tagName);
+}, true);
+
+test("결제 화면: 센터·종목 자동 선택을 하지 않고(안내 없음), 결제 화면으로 정리 + 로딩 화면 바로 걷힘", async () => {
+  const clicks = [];
+  const { document, store, navigations } = await load("pay_real.html", PAY_URL, { scripts: BEST, before: payClicks(clicks), wait: 600 });
+  const html = document.documentElement;
+  assert.ok(html.classList.contains("bgf-pay"));
+  assert.ok(!html.classList.contains("bgf-preset-ok"));
+  assert.equal(document.querySelector(".bgf-toast"), null, "'소사국민체육센터 항목을 찾지 못해' 안내 없음");
+  assert.ok(!store.debugLog.some((e) => e.type === "preset"), "센터·종목 선택 시도 안 함");
+  assert.equal(store.debugLog.find((e) => e.type === "ready").data.why, "pay");
+  assert.deepEqual(navigations, [], "이동·새로고침 없음(예약 취소 방지)");
+  assert.ok(!clicks.includes("payBtn"), "결제하기는 누르지 않음");
+  assert.ok(!clicks.some((c) => /color02|process_gov_discount/.test(c)), "취소·행정감면도 누르지 않음");
+});
+
+test("결제 화면: 숨길 것과 남길 것 표시", async () => {
+  const { document } = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
+  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
+  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt"]) {
+    assert.ok(hide(s), `${s} 숨김`);
+  }
+  for (const s of ["#priceTable", "#payTable", ".text_box04", "#agree01", "#payBtn", ".b_btn.color02", ".agree p"]) {
+    assert.ok(!hide(s), `${s} 남김`);
+  }
+  assert.ok(!document.getElementById("pg_layer").hasAttribute("data-bgf-hide"), "처음에 숨어 있던 결제창 레이어는 건드리지 않음");
+  assert.equal(document.querySelector("[data-bgf-pay-btn]").id, "payBtn");
+  assert.ok(document.querySelector("[data-bgf-pay-row]").contains(document.querySelector(".b_btn.color02")));
+  assert.ok(document.querySelector("[data-bgf-agree]").contains(document.getElementById("agree01")));
+  assert.equal(document.querySelector("[data-bgf-pay-root]").tagName, "FORM");
+});
+
+test("결제 화면: 이용약관 동의 자동 체크(설정으로 끌 수 있음)", async () => {
+  const on = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
+  assert.equal(on.document.getElementById("agree01").checked, true);
+  assert.equal(on.store.debugLog.find((e) => e.type === "pay-page").data.agreed, "checked");
+  const off = await load("pay_real.html", PAY_URL, { scripts: BEST, storage: { settings: { autoAgree: false } }, wait: 600 });
+  assert.equal(off.document.getElementById("agree01").checked, false);
+  assert.equal(off.store.debugLog.find((e) => e.type === "pay-page").data.agreed, "off");
+});
+
+test("결제 화면: 아래 바에 10분 남은 시간, 2분 이하면 빨간 바", async () => {
+  const { window, document } = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
+  const bar = document.getElementById("bgf-bar");
+  assert.match(bar.querySelector("strong").textContent, /^결제 남은 시간 (10:00|9:5\d)$/);
+  assert.ok(!bar.classList.contains("bgf-warn"));
+  assert.ok(!barButton(document, "로그인"), "결제 화면엔 이동 버튼 없음");
+  // 8분 59초가 지난 것처럼
+  const now = Date.now;
+  window.Date.now = () => now() + 8 * 60 * 1000 + 59 * 1000;
+  await settle(window, 1100);
+  assert.match(bar.querySelector("strong").textContent, /^결제 남은 시간 [01]:\d\d$/);
+  assert.ok(bar.classList.contains("bgf-warn"));
+  window.Date.now = () => now() + 11 * 60 * 1000;
+  await settle(window, 1100);
+  assert.match(bar.querySelector("strong").textContent, /초과/);
+});
+
+test("결제 화면(구조가 달라도): form 없이 평평한 본문, 안내가 같은 부모 안, 체크박스를 label 이 감쌈, 결제하기가 <button>", async () => {
+  const { document } = await load("pay_real.html", PAY_URL, {
+    scripts: BEST, wait: 600,
+    before: (w) => {
+      const d = w.document;
+      const form = d.querySelector("form");
+      form.prepend(d.querySelector(".text_box03"));
+      form.replaceWith(...form.childNodes); // 평평하게
+      const cb = d.getElementById("agree01");
+      const label = d.querySelector('label[for="agree01"]');
+      label.removeAttribute("for");
+      label.prepend(cb);
+      const btn = d.createElement("button");
+      btn.type = "button"; btn.id = "payBtn"; btn.textContent = "결제하기";
+      d.getElementById("payBtn").replaceWith(btn);
+    }
+  });
+  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
+  for (const s of [".text_box03", "#discountTable", ".process_gov_discount", "#header", "#footer"]) assert.ok(hide(s), `${s} 숨김`);
+  for (const s of ["#priceTable", "#payTable", ".text_box04", "#agree01", "#payBtn"]) assert.ok(!hide(s), `${s} 남김`);
+  assert.equal(document.getElementById("agree01").checked, true);
+  assert.equal(document.querySelector("[data-bgf-pay-btn]").tagName, "BUTTON");
+  assert.equal(document.querySelector("[data-bgf-agree]").tagName, "LABEL");
+});
+
+test("결제 화면 진단: 결제 버튼·동의·숨김 개수와 화면 구조 요약", async () => {
+  const { window } = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
+  const r = await window.BGF.buildReport();
+  assert.equal(r.page.css.selectors.payButton.count, 1);
+  assert.equal(r.page.css.selectors.agree.count, 1);
+  assert.ok(r.page.css.selectors.hidden.count >= 5);
+  assert.equal(r.page.pay.agreeChecked, true);
+  assert.ok(r.page.outline.some((l) => /a#payBtn.*결제하기/.test(l)), r.page.outline.join("\n"));
+  assert.ok(!r.page.outline.join("\n").includes("010-0000-0000"), "입력값은 넣지 않음");
+});
+
+test("처음 보는 예약 화면(달력·결제하기 둘 다 없음): 예전처럼 안내 + 리포트에 구조 요약", async () => {
+  const { window } = await load("home_real_out.html", "https://www.best.or.kr/fmcs/541", { scripts: BEST, wait: 6500 });
+  const r = await window.BGF.buildReport();
+  assert.ok(Array.isArray(r.page.outline) && r.page.outline.length > 3);
+  assert.equal(r.page.pay, undefined);
+});
+
 // ---------------- 진단 ----------------
 
 test("진단: 리포트 버튼 → 페이지 진단 + 기록, 비밀번호는 넣지 않음", async () => {
