@@ -49,3 +49,7 @@ html.bgf-off #bgf-bar { opacity: .85; }
 
 /* 정리된 화면에서 확장 UI 는 사이트가 body 를 감춰도 보이게 */
 html:not(.bgf-off) .bgf-ui, html:not(.bgf-off) .bgf-ui * { visibility: visible !important; }
+
+/* 결제 화면: 남은 시간이 2분 이하이거나 지나면 빨간 바 */
+#bgf-bar.bgf-warn { background: #b42318; }
+#bgf-bar.bgf-warn button, #bgf-bar.bgf-warn a { background: #7a1a12; border-color: #d9534f; }

@@ -340,6 +340,47 @@ test("예약 화면(CSS 적용 상태): 센터·종목 자동 선택 + 조회 �
   await page.ctx.close();
 });
 
+test("결제 화면(CSS + JS): 요금·결제정보·약관·결제하기만, 결제하기가 크고 눌림, 나중에 뜨는 결제창은 안 가림", { skip }, async () => {
+  const page = await open("https://www.best.or.kr/fmcs/1", { styles: css("loading", "base", "reserve") });
+  fixtureAt(page, "/fmcs/541", "pay_real.html");
+  await page.goto("https://www.best.or.kr/fmcs/541");
+  await page.evaluate(() => {
+    window.__clicks = [];
+    document.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) { e.preventDefault(); __clicks.push(a.id || a.className); } }, true);
+  });
+  await runContent(page, ["common", "best"], {}, 800);
+  assert.ok(await page.evaluate(() => document.documentElement.classList.contains("bgf-ready")), "로딩 화면 걷힘");
+  // 조상이 숨으면 안 그려진다 → getClientRects 로 판단
+  const disp = (s) => page.evaluate((s) => (document.querySelector(s).getClientRects().length ? "shown" : "none"), s);
+  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt"]) {
+    assert.equal(await disp(s), "none", `${s} 숨김`);
+  }
+  for (const s of ["#priceTable", "#payTable", ".text_box04", "#agree01", "#payBtn", ".b_btn.color02"]) assert.notEqual(await disp(s), "none", `${s} 보임`);
+  assert.equal(await page.evaluate(() => document.getElementById("agree01").checked), true, "동의 자동 체크");
+
+  const pay = await probe(page, "#payBtn");
+  const cancel = await probe(page, ".b_btn.color02");
+  assert.ok(pay.h >= 50 && pay.w > cancel.w && pay.w > 200, "결제하기가 크다: " + JSON.stringify({ pay, cancel }));
+  assert.ok(pay.right <= W, "화면 폭 안");
+  await page.evaluate((y) => window.scrollBy(0, y - 300), pay.cy);
+  const p2 = await probe(page, "#payBtn");
+  assert.ok(p2.hit, "결제하기 가운데를 누르면 결제하기가 눌림");
+  await tap(page, p2.cx, p2.cy);
+  assert.deepEqual(await page.evaluate(() => __clicks), ["payBtn"], "확장은 아무것도 누르지 않았고, 사람이 누른 결제하기만");
+
+  const bar = await probe(page, "#bgf-bar strong");
+  assert.equal(bar.visibility, "visible");
+  assert.match(await page.textContent("#bgf-bar strong"), /결제 남은 시간 \d+:\d\d/);
+
+  // 결제창 레이어(처음엔 숨어 있던 요소)가 나중에 뜨면 보여야 함
+  await page.evaluate(() => { document.getElementById("pg_layer").style.display = "block"; });
+  assert.equal(await disp("#pg_layer"), "shown");
+
+  await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
+  for (const s of ["#header", "#discountTable", ".text_box03"]) assert.notEqual(await disp(s), "none", `원래 화면: ${s}`);
+  await page.ctx.close();
+});
+
 test("로딩 화면: JS 가 준비되기 전엔 덮고, JS 가 없어도 8초 뒤 저절로 사라짐", { skip }, async () => {
   const page = await open("https://www.best.or.kr/fmcs/1", { styles: css("loading", "base", "home") });
   const cover = () => page.evaluate(() => ({

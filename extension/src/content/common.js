@@ -10,6 +10,7 @@
     cleanup: true,        // 화면 정리(CSS). 끄면 html.bgf-off 로 원래 화면
     autoFill: true,       // 저장된 아이디/비밀번호 자동 입력
     autoSubmit: false,    // 입력 후 로그인 버튼까지 자동 클릭
+    autoAgree: true,      // 결제 화면에서 "이용약관에 동의합니다" 자동 체크(결제하기는 직접 누름)
     center: "소사국민체육센터", // 예약 화면에서 고정할 센터
     event: "헬스프로그램"       // 예약 화면에서 고정할 종목
   };
@@ -467,7 +468,7 @@
   globalThis.BGF = {
     api, DEFAULT_SETTINGS, HOME_URL, RESERVE_URL, AUTO_SUBMIT_COOLDOWN_MS,
     log, getState, setLocal,
-    norm, compact, labelOf, findClickables, findByText, isShown, lowestCommonAncestor, closestWith,
+    norm, compact, ownText, labelOf, findClickables, findByText, isShown, lowestCommonAncestor, closestWith,
     setCleanup, cleanupOn, markReady, quietAfterChange, mountBar,
     findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
     autoLogin, toast,

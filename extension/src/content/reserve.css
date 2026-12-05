@@ -38,3 +38,44 @@ html:not(.bgf-off) body:has(#resveList) :is(#reservationBtn, #searchBtn) {
   border-radius: 10px !important; background: #1f6feb !important; color: #fff !important;
   font-size: 17px !important; font-weight: 700 !important; text-decoration: none !important;
 }
+
+/* ---------------- 결제 화면(예약신청 뒤 같은 주소 fmcs/541) ----------------
+ * best.js 가 결제 화면을 알아보면 html.bgf-pay 를 붙이고, 숨길 요소(머리말·위치 표시·꼬리말·맨 위 빨간 안내·할인정보·"좌우로 이동" 안내)에
+ * data-bgf-hide 를 붙인다. 그때 "보이던" 요소에만 붙이므로 나중에 뜨는 결제창(PG) 레이어는 가리지 않는다.
+ * 남기는 것: 요금정보(날짜·시간·금액 확인), 결제정보, 약관·동의 체크, 취소·결제하기. */
+html:not(.bgf-off).bgf-pay body [data-bgf-hide] { display: none !important; }
+html:not(.bgf-off).bgf-pay, html:not(.bgf-off).bgf-pay body {
+  min-width: 0 !important; overflow-x: hidden !important; background: #f4f6f8 !important;
+}
+html:not(.bgf-off).bgf-pay body { margin: 0 !important; padding: 0 0 64px !important; }
+html:not(.bgf-off).bgf-pay [data-bgf-pay-root] {
+  box-sizing: border-box !important; max-width: 860px !important; margin: 12px auto !important; padding: 12px !important;
+  background: #fff !important; border-radius: 12px !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .08) !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-pay-root] table { width: 100% !important; }
+html:not(.bgf-off).bgf-pay [data-bgf-agree] {
+  display: block !important; box-sizing: border-box !important; margin: 12px 0 0 !important; padding: 12px !important;
+  border: 2px solid #1f6feb !important; border-radius: 10px !important; background: #f0f6ff !important;
+  font-size: 16px !important; font-weight: 700 !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-agree] input[type="checkbox"] {
+  width: 22px !important; height: 22px !important; margin: 0 8px 0 0 !important; vertical-align: middle !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-agree] p { font-size: 13px !important; font-weight: 400 !important; margin: 8px 0 0 !important; }
+/* 취소 | 결제하기 한 줄, 결제하기를 크게 */
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] {
+  display: flex !important; gap: 8px !important; align-items: stretch !important;
+  margin: 12px 0 0 !important; padding: 0 !important; float: none !important; width: auto !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > * {
+  flex: 1 1 0 !important; float: none !important; width: auto !important; min-width: 0 !important; margin: 0 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; min-height: 52px !important; border-radius: 10px !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-pay-btn] {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; min-height: 52px !important; padding: 0 18px !important; border-radius: 10px !important;
+  background: #1f6feb !important; color: #fff !important; border: 0 !important;
+  font-size: 18px !important; font-weight: 700 !important; text-decoration: none !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > [data-bgf-pay-btn] { flex: 2 1 0 !important; }

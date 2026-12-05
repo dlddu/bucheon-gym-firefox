@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- 2026-12-05 예약신청 뒤 같은 주소(www.best.or.kr/fmcs/541)로 열리는 일일이용신청 "결제" 화면 모형.
+     폰 스크린샷 + v0.2.2 리포트로 확인한 클래스(.text_box04, a.b_btn_long.process_gov_discount, a.b_btn.color02, td.left, em.space02.color-red)로 만들었고,
+     나머지 태그 구조는 추정이다. 확장은 id/class 가 아니라 글자("요금정보"·"할인정보"·"결제정보"·"결제하기"·"동의")로 찾으므로
+     구조가 조금 달라도 동작해야 한다. 실제 구조는 다음 리포트의 page.pay.outline 으로 확인해 이 모형을 맞출 것. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>일일이용신청 &lt; 온라인신청 : 부천도시공사</title></head>
+<body>
+<div id="header"><button type="button" class="mobile_menu">전체메뉴 보기/닫기</button><a href="/fmcs/1">Best 부천도시공사</a><a href="#none">로그아웃</a></div>
+<div class="sub_visual"><h2>일일이용신청</h2><p>시민이 신뢰하는 지속가능한 BEST 공기업</p></div>
+<div class="location"><a href="/fmcs/1" class="home">홈</a><a href="#none">일일이용신청</a></div>
+<div id="contents" class="contents">
+  <article class="contents_article">
+    <div class="text_box03 color-red"><p>화면 전환시 또는 화면 종료에 따른 재 로그인시<br>예약은 즉시 취소됩니다.<br>바로 결제를 진행하여 주세요.<br>화면에서 10분이상 경과시에도 즉시 취소됩니다.</p></div>
+    <form name="payForm" method="post" action="/fmcs/541">
+      <h4 class="h4_tit">요금정보</h4>
+      <p class="scroll_txt">* 좌우로 이동하여 표 내용을 보실 수 있습니다.</p>
+      <div class="m_table scroll"><table id="priceTable"><tr><th>이용일자</th><th>(회차)시간</th><th>상품명</th><th>성별</th><th>단가</th></tr>
+        <tr><td>2026-12-23</td><td>(1부 - 2시간이용)<br>11:00~14:00</td><td>일일 헬스(남)</td><td>남</td><td>2,600원</td></tr>
+        <tr><th colspan="4">합계</th><td>2,600원</td></tr></table></div>
+
+      <h4 class="h4_tit">할인정보</h4>
+      <p>※ 장애인, 기초생활수급자, 국가유공자, 다자녀 할인 대상자 분들은 아래 [행정감면서비스 이용하기] 버튼을 클릭하여 즉시 할인 받으실 수 있습니다.</p>
+      <p class="scroll_txt">* 좌우로 이동하여 표 내용을 보실 수 있습니다.</p>
+      <div class="m_table scroll"><table id="discountTable"><tr><th>할인사유</th><th>할인률</th></tr><tr><td class="left">만65세이상</td><td>50%</td></tr><tr><th>합계</th><td></td></tr></table></div>
+      <a href="#none" class="b_btn_long process_gov_discount">행정감면서비스 이용하기</a>
+
+      <h5 class="h5_tit">결제정보</h5>
+      <p class="scroll_txt">* 좌우로 이동하여 표 내용을 보실 수 있습니다.</p>
+      <div class="m_table scroll"><table id="payTable">
+        <tr><th>결제방법</th><td class="left"><input type="radio" name="payMethod" id="pay_card" value="CARD" checked><label for="pay_card">신용카드</label></td></tr>
+        <tr><th>이메일</th><td class="left"><input type="text" name="email" id="email" value="user@example.com"></td></tr>
+        <tr><th>휴대전화번호</th><td class="left"><input type="text" name="phone" id="phone" value="010-0000-0000"></td></tr>
+      </table></div>
+      <p class="note">※ 결제성공내역은 개별연락(E-mail, SNS)를 통하여 안내됩니다. 반드시 유효한 정보(E-mail, 휴대전화번호)를 기입하시기 바랍니다.</p>
+
+      <h5 class="h5_tit">약관동의</h5>
+      <div class="text_box04"> <dl> <dt>1. 실내체육시설 이용자 안전수칙 준수</dt> <dt>2. 취소규정 동의</dt> <dd><span class="space01">-</span> <em class="space02 color-red">운동당일 1시간 전까지 취소가능하며 이후에는 취소불가</em></dd> <dd><span class="space01">-</span> <em class="space02 color-red">결제 후 취소시 <b>10%</b>의 취소 수수료 발생</em></dd> <dt class="color-blue">3. 체육센터 운영관리지침 준수</dt> </dl> </div>
+      <div class="agree"><input type="checkbox" id="agree01" name="agree"><label for="agree01">위 이용약관에 동의합니다</label>
+        <p class="color-red">화면 전환 시 또는 화면 종료에 따른 재 로그인 시<br>예약은 즉시 취소됩니다.<br>바로 결제를 진행하여 주세요.<br>화면에서 10분이상 경과시에도 즉시 취소됩니다.</p></div>
+      <div class="b_btn_wrap"><a href="#none" class="b_btn color02">취소</a><a href="#none" class="b_btn color01" id="payBtn">결제하기</a></div>
+    </form>
+    <!-- 결제창(PG) 레이어처럼 처음엔 숨어 있다가 나중에 보이는 요소: 숨김 대상이 되면 안 됨 -->
+    <div id="pg_layer" style="display:none"><iframe title="결제창"></iframe></div>
+  </article>
+</div>
+<div id="footer"><a href="#none">개인정보처리방침</a> [14655] 부천시 원미구 소사로 482</div>
+</body></html>
