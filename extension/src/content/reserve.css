@@ -42,7 +42,8 @@ html:not(.bgf-off) body:has(#resveList) :is(#reservationBtn, #searchBtn) {
 /* ---------------- 결제 화면(예약신청 뒤 같은 주소 fmcs/541) ----------------
  * best.js 가 결제 화면을 알아보면 html.bgf-pay 를 붙이고, 숨길 요소(머리말·위치 표시·꼬리말·맨 위 빨간 안내·할인정보·"좌우로 이동" 안내)에
  * data-bgf-hide 를 붙인다. 그때 "보이던" 요소에만 붙이므로 나중에 뜨는 결제창(PG) 레이어는 가리지 않는다.
- * 남기는 것: 요금정보(날짜·시간·금액 확인), 결제정보, 약관·동의 체크, 취소·결제하기. */
+ * 남기는 것: 요금정보(날짜·시간·금액 확인), 이용약관 동의 체크, 취소·결제하기.
+ * 결제정보(결제방법·이메일·휴대전화)와 약관 글도 숨긴다 — 단 빈 입력칸이 있으면 결제정보는 남긴다. */
 html:not(.bgf-off).bgf-pay body [data-bgf-hide] { display: none !important; }
 html:not(.bgf-off).bgf-pay, html:not(.bgf-off).bgf-pay body {
   min-width: 0 !important; overflow-x: hidden !important; background: #f4f6f8 !important;
