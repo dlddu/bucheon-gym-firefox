@@ -352,10 +352,11 @@ test("결제 화면(CSS + JS): 요금·결제정보·약관·결제하기만, �
   assert.ok(await page.evaluate(() => document.documentElement.classList.contains("bgf-ready")), "로딩 화면 걷힘");
   // 조상이 숨으면 안 그려진다 → getClientRects 로 판단
   const disp = (s) => page.evaluate((s) => (document.querySelector(s).getClientRects().length ? "shown" : "none"), s);
-  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt"]) {
+  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt",
+    "#payTable", ".text_box04", ".agree p"]) {
     assert.equal(await disp(s), "none", `${s} 숨김`);
   }
-  for (const s of ["#priceTable", "#payTable", ".text_box04", "#agree01", "#payBtn", ".b_btn.color02"]) assert.notEqual(await disp(s), "none", `${s} 보임`);
+  for (const s of ["#priceTable", "#agree01", 'label[for="agree01"]', "#payBtn", ".b_btn.color02"]) assert.notEqual(await disp(s), "none", `${s} 보임`);
   assert.equal(await page.evaluate(() => document.getElementById("agree01").checked), true, "동의 자동 체크");
 
   const pay = await probe(page, "#payBtn");

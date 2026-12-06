@@ -1,6 +1,6 @@
 /* www.best.or.kr/fmcs/* — 화면 정리는 페이지별 CSS(home·login·reserve.css)가 한다. 이 스크립트는:
  *  - /fmcs/541 일일이용신청: 센터·종목 자동 선택 + 조회 → 성공하면 html.bgf-preset-ok(선택 상자 숨김)
- *  - /fmcs/541 결제 화면(예약신청 뒤 같은 주소): 숨길 요소 표시(data-bgf-hide) + 약관 동의 자동 체크 + 남은 시간 → html.bgf-pay
+ *  - /fmcs/541 결제 화면(예약신청 뒤 같은 주소): 요금정보·동의 체크·결제하기만 남기고 숨김 표시(data-bgf-hide) + 약관 동의 자동 체크 + 남은 시간 → html.bgf-pay
  *  - 아래 바("원래 화면" 토글 = html.bgf-off, 진단 리포트)
  *  - 진단 기록(터치·페이지) + 리포트에 "CSS 가 노리는 요소가 실제로 있는지"(selector health)
  * 로그인 후 복귀는 사이트가 스스로 /fmcs/1 로 돌려보내므로 따로 하지 않는다. */
@@ -138,7 +138,7 @@
 
   // ---------------- 결제 화면 (예약신청 뒤 같은 주소 fmcs/541 로 열림) ----------------
   // 사이트: "화면 전환·재로그인 시 또는 10분이 지나면 예약 즉시 취소" → 이 화면에서는 절대 이동·새로고침하지 않는다.
-  // 하는 일: 숨길 것에 data-bgf-hide 표시(reserve.css 가 숨김), 결제하기 크게, 약관 동의 자동 체크, 아래 바에 남은 시간.
+  // 하는 일: 요금정보·동의 체크·결제하기만 남기고 나머지에 data-bgf-hide 표시(reserve.css 가 숨김), 결제하기 크게, 약관 동의 자동 체크, 아래 바에 남은 시간.
   // 결제하기는 누르지 않는다(카드 결제는 사람이). 숨김은 "지금 보이는" 요소에만 붙이므로 나중에 뜨는 결제창(PG) 레이어는 안 가린다.
   const PAY_LIMIT_MS = 10 * 60 * 1000;
 
@@ -162,6 +162,22 @@
 
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "TEMPLATE", "IFRAME", "FORM", "INPUT", "SELECT", "TEXTAREA"]);
 
+  /** 숨기려는 덩어리 안에 사람이 채워야 할 칸이 있으면 그 이유, 없으면 null */
+  function emptyField(chunks) {
+    for (const c of chunks) {
+      const fields = c.matches("input, select, textarea") ? [c] : [...c.querySelectorAll("input, select, textarea")];
+      for (const f of fields) {
+        const type = (f.type || "").toLowerCase();
+        if (["hidden", "button", "submit", "reset", "image", "checkbox", "file"].includes(type)) continue;
+        if (type === "radio") {
+          const group = chunks.flatMap((x) => [...x.querySelectorAll(`input[type="radio"]`)]).filter((r) => r.name === f.name);
+          if (!group.some((r) => r.checked)) return `radio:${f.name || "?"}`;
+        } else if (!String(f.value || "").trim()) return `empty:${f.name || f.id || f.tagName.toLowerCase()}`;
+      }
+    }
+    return null;
+  }
+
   /** 결제 화면의 요소를 찾아 표시만 한다(숨김·모양은 reserve.css). 반환: 찾은 것 요약 */
   function preparePayPage(doc, pay) {
     const win = doc.defaultView;
@@ -173,7 +189,12 @@
       const l = labelFor(cb);
       return l && B.compact(l.textContent).includes("동의");
     }) || null;
-    const keep = [price, payInfo, pay, agree].filter(Boolean);
+    const label = agree ? labelFor(agree) : null;
+    const agreeBox = !agree ? null
+      : label && label !== agree.parentElement && !label.contains(agree) ? B.lowestCommonAncestor([agree, label])
+      : (label || agree.parentElement);
+    // 남길 것: 요금정보, 동의 체크(+글자), 결제하기
+    const keep = [price, pay, agree, label].filter(Boolean);
 
     const hideable = (el) => {
       if (SKIP_TAGS.has(el.tagName) || el.closest(".bgf-ui") || el.hasAttribute("data-bgf-hide")) return false;
@@ -181,7 +202,8 @@
       const cs = win.getComputedStyle(el);
       return cs.display !== "none" && cs.position !== "fixed" && cs.position !== "absolute";
     };
-    const hidden = { outside: 0, banner: 0, discount: 0, hint: 0 };
+    const hidden = { outside: 0, banner: 0, discount: 0, hint: 0, payInfo: 0, agreeNote: 0 };
+    let payInfoKept = null;
     const mark = (el, why) => { if (!hideable(el)) return; el.setAttribute("data-bgf-hide", why); hidden[why]++; };
 
     /** start 를 품은 조각부터 end 를 품은 조각 바로 앞까지(공통 부모 아래 형제들) */
@@ -210,20 +232,35 @@
     if (discount && payInfo) between(discount, payInfo, "discount");
     // 4) "* 좌우로 이동하여 표 내용을 보실 수 있습니다." 안내 줄
     for (const el of B.findByText(scope, ["좌우로이동하여"])) if (!el.querySelector("table")) mark(el, "hint");
+    // 5) 결제정보(결제방법·이메일·휴대전화·안내)와 약관 — 동의 체크만 남긴다.
+    //    입력칸이 비었거나 결제방법이 안 골라져 있으면 사람이 채워야 하므로 숨기지 않는다(payInfoKept)
+    if (payInfo && agreeBox && !payInfo.contains(agreeBox) && (payInfo.compareDocumentPosition(agreeBox) & 4)) {
+      const lca = B.lowestCommonAncestor([payInfo, agreeBox]);
+      const top = (n) => { while (n.parentElement !== lca) n = n.parentElement; return n; };
+      const stop = top(agreeBox);
+      const chunks = [];
+      for (let el = top(payInfo); el && el !== stop; el = el.nextElementSibling) chunks.push(el);
+      // 동의 체크와 같은 덩어리 안에서 그보다 앞에 있는 것(예: 약관 글 상자)
+      for (let cur = agreeBox; cur && cur !== stop; cur = cur.parentElement) {
+        for (let sib = cur.previousElementSibling; sib; sib = sib.previousElementSibling) chunks.push(sib);
+      }
+      payInfoKept = emptyField(chunks);
+      if (!payInfoKept) for (const el of chunks) mark(el, "payInfo");
+    }
+    // 6) 동의 체크 옆 안내 글(재로그인·10분 시 취소) — 아래 바의 남은 시간으로 대신
+    if (agreeBox && agreeBox !== label) {
+      for (const el of [...agreeBox.children]) if (el !== label && !el.contains(agree) && !(label && el.contains(label))) mark(el, "agreeNote");
+    }
 
     pay.setAttribute("data-bgf-pay-btn", "");
     const row = pay.parentElement;
     if (row && row !== root && row.children.length <= 4 && !row.querySelector("table")) row.setAttribute("data-bgf-pay-row", "");
-    if (agree) {
-      const l = labelFor(agree);
-      const box = l && l !== agree.parentElement && !l.contains(agree) ? B.lowestCommonAncestor([agree, l]) : (l || agree.parentElement);
-      if (box && box !== root) box.setAttribute("data-bgf-agree", "");
-    }
+    if (agreeBox && agreeBox !== root) agreeBox.setAttribute("data-bgf-agree", "");
     return {
       pay, agree, root,
       summary: {
         pay: B.shortName(pay), root: B.shortName(root), agree: B.shortName(agree),
-        found: { price: !!price, discount: !!discount, payInfo: !!payInfo }, hidden
+        found: { price: !!price, discount: !!discount, payInfo: !!payInfo }, hidden, payInfoKept
       }
     };
   }
