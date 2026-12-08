@@ -1,5 +1,5 @@
 /* KPN 퍼스트페이 카드 결제창 — 약관 화면(pg.firstpay.co.kr/jsp/crdt/m/terms.jsp)
- * 금액 · 전체동의 · 취소 | 다음 만 크게 남긴다. 실제 구조(2026-12-08 리포트):
+ * 금액·상품명 · 전체동의 · 취소 | 다음 만 크게 남긴다. 실제 구조(2026-12-08 리포트):
  *   #base_wrap > #title_wrap(로고·상호) / #top_info li.top_info_list1(금액)·2(상품명)·3(제공기간)
  *   / #content_wrap ul.chk-list > li(#all_agree 전체동의) + li×3(agree1·3·4, 자세히보기)
  *   / #submit_wrap li#cancel > a, li#next > a / #copy_wrap / #language_wrap
@@ -9,7 +9,7 @@
 html:not(.bgf-off) body:has(#content_wrap #all_agree) {
   margin: 0 !important; padding: 0 0 64px !important; background: #f4f6f8 !important;
 }
-html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#title_wrap, #copy_wrap, #language_wrap, .top_info_list2, .top_info_list3, .cont_txt1) {
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#title_wrap, #copy_wrap, #language_wrap, .top_info_list3, .cont_txt1) {
   display: none !important;
 }
 /* 개별 동의 줄: 숨김. 단 전체동의가 체크됐는데 덜 체크된 줄은 다시 보임 */
@@ -32,15 +32,23 @@ html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wr
 html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wrap, #submit_wrap) ul {
   margin: 0 !important; padding: 0 !important; list-style: none !important;
 }
-
-/* 금액 */
-html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list1 {
-  display: flex !important; justify-content: space-between !important; align-items: baseline !important;
-  padding: 18px 16px !important; border-radius: 12px !important; background: #1f2340 !important; color: #fff !important;
-  font-size: 18px !important;
+/* 사이트의 덩어리 테두리·배경(금액 아래 가로줄 등)은 없앤다 */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wrap, #submit_wrap, #submit_wrap ul, #content_wrap ul, #top_info ul) {
+  border: 0 !important; box-shadow: none !important; background: transparent !important; height: auto !important;
 }
-html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list1 > * { float: none !important; color: inherit !important; }
+
+/* 금액·상품명 카드 */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #top_info ul {
+  padding: 14px 16px !important; border-radius: 12px !important; background: #1f2340 !important; color: #fff !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(.top_info_list1, .top_info_list2) {
+  display: flex !important; justify-content: space-between !important; align-items: baseline !important; gap: 12px !important;
+  float: none !important; height: auto !important; margin: 0 !important; padding: 4px 0 !important;
+  border: 0 !important; background: transparent !important; color: #fff !important; font-size: 16px !important; line-height: 1.4 !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(.top_info_list1, .top_info_list2) > * { float: none !important; color: inherit !important; }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list1 .top_info_txt2 { font-size: 26px !important; font-weight: 700 !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list2 .top_info_txt2 { font-size: 17px !important; font-weight: 700 !important; text-align: right !important; }
 
 /* 전체동의: 줄 전체가 눌리는 큰 칸(label 이 줄을 덮음) */
 html:not(.bgf-off) body:has(#content_wrap #all_agree) .chk-list > li:has(#all_agree) {
@@ -61,6 +69,9 @@ html:not(.bgf-off) body:has(#content_wrap #all_agree) label[for="all_agree"]::af
 html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap ul { display: flex !important; gap: 10px !important; }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li {
   float: none !important; width: auto !important; flex: 1 1 0 !important; margin: 0 !important; padding: 0 !important;
+  /* 사이트 버튼 모양(li 의 배경·테두리·높이)이 둥근 버튼 뒤로 비치지 않게 */
+  height: auto !important; line-height: normal !important; border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important;
 }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li#next { flex: 2 1 0 !important; }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li > a {
