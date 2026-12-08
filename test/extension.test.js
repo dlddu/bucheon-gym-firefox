@@ -9,6 +9,7 @@ test.after(closeAll);
 
 const BEST = ["extension/src/content/common.js", "extension/src/content/best.js"];
 const SSO = ["extension/src/content/common.js", "extension/src/content/sso.js"];
+const PG = ["extension/src/content/common.js", "extension/src/content/pg.js"];
 const CREDS = { credentials: { id: "gymuser", pw: "s3cret!" } };
 
 const clickSpy = (selector, bucket) => (window) =>
@@ -340,6 +341,57 @@ test("처음 보는 예약 화면(달력·결제하기 둘 다 없음): 예전�
   const r = await window.BGF.buildReport();
   assert.ok(Array.isArray(r.page.outline) && r.page.outline.length > 3);
   assert.equal(r.page.pay, undefined);
+});
+
+// ---------------- 카드 결제창(pg.firstpay.co.kr) ----------------
+
+const PG_URL = "https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp?token=SECRET-QUERY";
+
+test("결제창: 아래 바(리포트)만 붙이고 아무것도 누르거나 바꾸지 않음", async () => {
+  const clicks = [];
+  const { document, navigations } = await load("pg_terms.html", PG_URL, {
+    scripts: PG, wait: 300,
+    before: (w) => w.document.addEventListener("click", (e) => { if (e.isTrusted === false && !e.target.closest(".bgf-ui")) clicks.push(e.target.id || e.target.className); }, true)
+  });
+  assert.ok(barButton(document, "리포트"), "리포트 버튼");
+  assert.deepEqual(clicks, [], "자동 클릭 없음");
+  assert.deepEqual(navigations, []);
+  assert.ok([...document.querySelectorAll('input[type="checkbox"]')].every((c) => !c.checked), "동의 체크 안 건드림");
+});
+
+test("결제창 리포트: 체크박스·버튼·구조 요약은 넣고, 입력값·쿼리·긴 숫자·이메일·탭 기록은 넣지 않음", async () => {
+  const { window, document, store } = await load("pg_terms.html", PG_URL, { scripts: PG, wait: 300 });
+  document.getElementById("chk1").click(); // 사람이 누른 것처럼
+  const r = await window.BGF.buildReport();
+  assert.equal(r.url, "https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp");
+  assert.equal(r.page.pg.path, "/jsp/crdt/m/terms.jsp");
+  assert.equal(JSON.stringify(r.page.pg.checkboxes.map((c) => c.label)), JSON.stringify(["전체동의", "동의", "동의", "동의"]));
+  assert.equal(r.page.pg.checkboxes[1].checked, true);
+  assert.ok(r.page.pg.clickables.some((l) => /a#btnNext.*다음/.test(l)) && r.page.pg.clickables.some((l) => /취소/.test(l)));
+  assert.ok(r.page.outline.some((l) => /dd\.amount — 1,300 원/.test(l)), "금액은 그대로");
+  const all = JSON.stringify(r);
+  for (const secret of ["9411222233334444", "SECRET-TOKEN", "SECRET-QUERY", "1234-5678", "buyer@example.com"]) {
+    assert.ok(!all.includes(secret), `리포트에 ${secret} 없음`);
+  }
+  assert.ok(all.includes("010-####-####") && all.includes("***@***"), "긴 숫자·이메일은 가려서");
+  assert.ok(!store.debugLog.some((e) => e.type === "tap"), "결제창에선 탭 기록 안 남김");
+  assert.ok(store.debugLog.some((e) => e.type === "pg-page"));
+});
+
+test("예약 화면 리포트: 시간표·상품선택 영역(#reservationSection) 구조 요약", async () => {
+  const { window } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", {
+    scripts: BEST, wait: 300,
+    before: (w) => {
+      const d = w.document;
+      const sec = d.createElement("div");
+      sec.id = "reservationSection";
+      sec.innerHTML = '<h4>상품선택</h4><table><tr><td><input type="radio" name="item" checked></td><td>일일 헬스(남)</td><td>2,600원</td></tr></table>';
+      d.getElementById("resveList").appendChild(sec);
+    }
+  });
+  const r = await window.BGF.buildReport();
+  assert.ok(r.page.reserveOutline.some((l) => /h4 — 상품선택/.test(l)), JSON.stringify(r.page.reserveOutline));
+  assert.equal(r.page.outline, undefined);
 });
 
 // ---------------- 진단 ----------------

@@ -86,7 +86,7 @@ document.getElementById("get-update").addEventListener("click", async () => {
 // ---------- 리포트 만들기 ----------
 // 사이트 탭의 content script 에 진단을 요청하고(권한 추가 없이 host 권한으로 탭을 찾음),
 // 응답이 없으면 저장된 동작 기록만이라도 모은다.
-const SITE_TABS = ["https://www.best.or.kr/*", "https://best.or.kr/*", "https://sso.bucheon.go.kr/*"];
+const SITE_TABS = ["https://www.best.or.kr/*", "https://best.or.kr/*", "https://sso.bucheon.go.kr/*", "https://pg.firstpay.co.kr/*"];
 let reportText = "";
 
 document.getElementById("make-report").addEventListener("click", async () => {
@@ -98,7 +98,7 @@ document.getElementById("make-report").addEventListener("click", async () => {
     const tabs = await api.tabs.query({ url: SITE_TABS });
     tabs.sort((a, b) => (Number(b.active) - Number(a.active)) || ((b.lastAccessed || 0) - (a.lastAccessed || 0)));
     if (tabs[0]) report = await api.tabs.sendMessage(tabs[0].id, { type: "bgf-report" });
-    else why = "열린 부천도시공사/통합로그인 탭이 없음";
+    else why = "열린 부천도시공사/통합로그인/결제창 탭이 없음";
   } catch (e) {
     why = String((e && e.message) || e);
   }

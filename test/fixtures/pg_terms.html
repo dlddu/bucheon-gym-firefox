@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- pg.firstpay.co.kr/jsp/crdt/m/terms.jsp (KPN 카드 결제창 약관 화면) 모형.
+     2026-12-08 사용자 스크린샷으로 만든 것이라 태그 구조는 추정 — 확장의 리포트(outline)로 실제 구조를 받으면 맞출 것.
+     .secret 들은 사이트엔 없는 시험용: 리포트에 입력값·긴 숫자·이메일이 들어가지 않는지 확인한다. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>KPN 결제</title></head>
+<body>
+<div class="header"><img alt="KOREA PAYMENT NETWORKS"><span class="shop">부천시청_소사국민체육센터(온라인)</span></div>
+<div class="pay_info">
+  <dl><dt>금액</dt><dd class="amount">1,300 원</dd></dl>
+  <dl><dt>상품명</dt><dd>일일 헬스(남)</dd></dl>
+  <dl><dt>제공기간</dt><dd>별도 제공기간 없음</dd></dl>
+</div>
+<form name="frm" method="post" action="/jsp/crdt/m/card.jsp">
+  <input type="hidden" name="PAYDATA" value="SECRET-TOKEN-1234567890">
+  <div class="terms">
+    <div class="all"><strong>이용약관</strong><input type="checkbox" id="chkAll"><label for="chkAll">전체동의</label></div>
+    <ul>
+      <li>전자금융거래 기본약관 <a href="javascript:view(1)" class="btn_view">자세히보기</a><input type="checkbox" id="chk1" name="agree1"><label for="chk1">동의</label></li>
+      <li>개인정보 수집 및 이용처리 동의 <a href="javascript:view(2)" class="btn_view">자세히보기</a><input type="checkbox" id="chk2" name="agree2"><label for="chk2">동의</label></li>
+      <li>개인정보 제3자 제공 동의 <a href="javascript:view(3)" class="btn_view">자세히보기</a><input type="checkbox" id="chk3" name="agree3"><label for="chk3">동의</label></li>
+    </ul>
+  </div>
+  <p class="secret">구매자 010-1234-5678 / buyer@example.com</p>
+  <input type="text" class="secret" name="cardNo" value="9411222233334444">
+  <div class="btns"><a href="javascript:cancel()" class="btn_cancel">취소</a><a href="javascript:next()" class="btn_next" id="btnNext">다음 ▶▶</a></div>
+</form>
+<div class="foot">안전하고 믿을 수 있는 결제 서비스 (문의 : 1544-7300)<select name="lang"><option>KOR</option></select></div>
+</body></html>

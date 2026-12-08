@@ -382,24 +382,7 @@
     return out;
   }
 
-  /** 화면 구조 요약(태그#id.class + 자기 글자) — 모르는 화면이 나왔을 때 리포트만으로 구조를 보려고. 입력값은 안 넣음 */
-  function outline(root, { maxDepth = 8, maxLines = 220 } = {}) {
-    const lines = [];
-    const walk = (el, depth) => {
-      if (lines.length >= maxLines || !el || el.nodeType !== 1) return;
-      if (["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "SVG", "svg"].includes(el.tagName) || el.closest(".bgf-ui")) return;
-      const t = B.ownText(el).slice(0, 40);
-      const extra = ["type", "name", "for", "href", "onclick", "data-bgf-hide"].filter((a) => el.hasAttribute(a))
-        .map((a) => `${a}=${String(el.getAttribute(a)).slice(0, 40)}`).join(" ");
-      let disp = "";
-      try { if (el.ownerDocument.defaultView.getComputedStyle(el).display === "none") disp = " [none]"; } catch (e) { /* 무시 */ }
-      lines.push(`${"  ".repeat(depth)}${B.shortName(el)}${extra ? " {" + extra + "}" : ""}${disp}${t ? " — " + t : ""}`);
-      if (depth < maxDepth) for (const c of el.children) walk(c, depth + 1);
-    };
-    walk(root, 0);
-    if (lines.length >= maxLines) lines.push("…(생략)");
-    return lines;
-  }
+  const outline = (root, opts) => B.outline(root, opts);
 
   B.registerDiag(() => ({
     css: {
@@ -422,7 +405,10 @@
     })() : undefined,
     // 예약 화면인데 달력이 없을 때(= 처음 보는 화면)와 결제 화면은 구조 요약을 함께 넣는다
     outline: path === RESERVE_PATH && (isPay() || !document.getElementById("resveList"))
-      ? outline(document.getElementById("contents") || document.body) : undefined
+      ? outline(document.getElementById("contents") || document.body) : undefined,
+    // 시간을 고르면 열리는 시간표·상품선택·예약신청 영역(#reservationSection)의 구조 — 상품선택 정리용
+    reserveOutline: path === RESERVE_PATH && !isPay() && document.getElementById("reservationSection")
+      ? outline(document.getElementById("reservationSection"), { maxLines: 160 }) : undefined
   }));
 
   // 테스트용 노출
