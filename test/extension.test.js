@@ -194,6 +194,11 @@ const payClicks = (bucket) => (w) => w.document.addEventListener("click", (e) =>
   if (a) bucket.push(a.id || a.className || a.tagName);
 }, true);
 
+// pay_real.html = 2026-12-08 실기기 리포트 구조. data-t 는 테스트용 표시
+const T = (name) => `[data-t="${name}"]`;
+const hiddenBy = (document) => (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
+const AGREE = 'input[name="agree_refund"]';
+
 test("결제 화면: 센터·종목 자동 선택을 하지 않고(안내 없음), 결제 화면으로 정리 + 로딩 화면 바로 걷힘", async () => {
   const clicks = [];
   const { document, store, navigations } = await load("pay_real.html", PAY_URL, { scripts: BEST, before: payClicks(clicks), wait: 600 });
@@ -204,62 +209,43 @@ test("결제 화면: 센터·종목 자동 선택을 하지 않고(안내 없음
   assert.ok(!store.debugLog.some((e) => e.type === "preset"), "센터·종목 선택 시도 안 함");
   assert.equal(store.debugLog.find((e) => e.type === "ready").data.why, "pay");
   assert.deepEqual(navigations, [], "이동·새로고침 없음(예약 취소 방지)");
-  assert.ok(!clicks.includes("payBtn"), "결제하기는 누르지 않음");
+  assert.ok(!clicks.includes("apply_payment"), "결제하기는 누르지 않음");
   assert.ok(!clicks.some((c) => /color02|process_gov_discount/.test(c)), "취소·행정감면도 누르지 않음");
 });
 
-test("결제 화면: 숨길 것과 남길 것 표시", async () => {
-  const { document } = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
-  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
-  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt",
-    "#payTable", ".note", ".text_box04", ".agree p"]) {
+test("결제 화면(실제 구조): 요금정보·동의 체크·취소/결제하기만 남김 — form#fdpay 안의 결제정보도 숨김", async () => {
+  const { document, store } = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
+  const hide = hiddenBy(document);
+  for (const s of ["#jump_menu", T("header"), T("visual"), T("footer"), T("banner"), T("discount"), ".process_gov_discount",
+    T("payinfo-title"), T("payinfo"), "#mobile_tel", T("note"), T("terms-title"), T("terms"), T("agree-note")]) {
     assert.ok(hide(s), `${s} 숨김`);
   }
-  for (const s of ["#priceTable", "#agree01", 'label[for="agree01"]', "#payBtn", ".b_btn.color02"]) {
-    assert.ok(!hide(s), `${s} 남김`);
-  }
-  assert.ok([...document.querySelectorAll("h5")].every((h) => h.closest("[data-bgf-hide]")), "결제정보·약관동의 제목 숨김");
+  for (const s of [T("price"), T("agree-label"), AGREE, "#apply_payment", ".b_btn.color02"]) assert.ok(!hide(s), `${s} 남김`);
+  assert.ok(!document.getElementById("fdpay").hasAttribute("data-bgf-hide"), "form 자체엔 안 붙임(결제창이 그 안에 생길 수 있음)");
   assert.ok(!document.getElementById("pg_layer").hasAttribute("data-bgf-hide"), "처음에 숨어 있던 결제창 레이어는 건드리지 않음");
-  assert.equal(document.querySelector("[data-bgf-pay-btn]").id, "payBtn");
-  assert.ok(document.querySelector("[data-bgf-pay-row]").contains(document.querySelector(".b_btn.color02")));
-  assert.ok(document.querySelector("[data-bgf-agree]").contains(document.getElementById("agree01")));
-  assert.equal(document.querySelector("[data-bgf-pay-root]").tagName, "FORM");
+  assert.equal(document.querySelector("[data-bgf-pay-root]").tagName, "ARTICLE");
+  assert.equal(document.querySelector("[data-bgf-pay-btn]").id, "apply_payment");
+  assert.ok(document.querySelector("[data-bgf-pay-row]").matches(".btn_wrap.two"), "취소|결제하기 줄은 span 이 아니라 div.btn_wrap");
+  assert.equal(document.querySelector("[data-bgf-agree]").tagName, "LABEL");
+  assert.equal(store.debugLog.find((e) => e.type === "pay-page").data.payInfoKept, null);
 });
 
-test("결제 화면: 약관 글 상자가 동의 체크와 같은 덩어리 안에 있어도 약관 글만 숨김", async () => {
-  const { document } = await load("pay_real.html", PAY_URL, {
-    scripts: BEST, wait: 600,
-    before: (w) => {
-      const d = w.document;
-      const wrap = d.createElement("div");
-      wrap.className = "terms_wrap";
-      d.querySelector(".text_box04").replaceWith(wrap);
-      wrap.append(d.querySelector(".text_box04") || Object.assign(d.createElement("div"), { className: "text_box04", textContent: "1. 실내체육시설 이용자 안전수칙 준수" }));
-      wrap.append(d.querySelector(".agree"));
-    }
-  });
-  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
-  assert.ok(hide(".text_box04"), "약관 글 숨김");
-  assert.ok(hide("#payTable"), "결제정보 숨김");
-  assert.ok(!hide("#agree01") && !hide('label[for="agree01"]'), "동의 체크 남김");
-});
-
-test("결제 화면: 이메일·휴대전화가 비어 있으면 결제정보는 숨기지 않음(직접 입력해야 하므로)", async () => {
+test("결제 화면(실제 구조): 휴대전화가 비어 있으면 결제정보는 남김(직접 입력해야 하므로), 할인정보는 숨김", async () => {
   const { document, store } = await load("pay_real.html", PAY_URL, {
-    scripts: BEST, wait: 600, before: (w) => { w.document.getElementById("phone").setAttribute("value", ""); }
+    scripts: BEST, wait: 600, before: (w) => { w.document.getElementById("mobile_tel").setAttribute("value", ""); }
   });
-  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
-  assert.ok(!hide("#payTable") && !hide("#phone"), "결제정보 남김");
-  assert.ok(hide("#discountTable"), "할인정보는 그대로 숨김");
-  assert.equal(store.debugLog.find((e) => e.type === "pay-page").data.payInfoKept, "empty:phone");
+  const hide = hiddenBy(document);
+  assert.ok(!hide(T("payinfo")) && !hide("#mobile_tel"), "결제정보 남김");
+  assert.ok(hide(T("discount")), "할인정보는 그대로 숨김");
+  assert.equal(store.debugLog.find((e) => e.type === "pay-page").data.payInfoKept, "empty:mobile_tel");
 });
 
 test("결제 화면: 이용약관 동의 자동 체크(설정으로 끌 수 있음)", async () => {
   const on = await load("pay_real.html", PAY_URL, { scripts: BEST, wait: 600 });
-  assert.equal(on.document.getElementById("agree01").checked, true);
+  assert.equal(on.document.querySelector(AGREE).checked, true);
   assert.equal(on.store.debugLog.find((e) => e.type === "pay-page").data.agreed, "checked");
   const off = await load("pay_real.html", PAY_URL, { scripts: BEST, storage: { settings: { autoAgree: false } }, wait: 600 });
-  assert.equal(off.document.getElementById("agree01").checked, false);
+  assert.equal(off.document.querySelector(AGREE).checked, false);
   assert.equal(off.store.debugLog.find((e) => e.type === "pay-page").data.agreed, "off");
 });
 
@@ -280,8 +266,39 @@ test("결제 화면: 아래 바에 10분 남은 시간, 2분 이하면 빨간 �
   assert.match(bar.querySelector("strong").textContent, /초과/);
 });
 
-test("결제 화면(구조가 달라도): form 없이 평평한 본문, 안내가 같은 부모 안, 체크박스를 label 이 감쌈, 결제하기가 <button>", async () => {
-  const { document } = await load("pay_real.html", PAY_URL, {
+// pay_variant.html = 실제 화면을 보기 전의 추정 모형. 구조가 달라도(글자로 찾으므로) 동작하는지 확인용
+test("결제 화면(구조 변형): 본문 전체가 form, label for 로 연결된 체크박스, 안내가 체크박스와 같은 상자 안", async () => {
+  const { document } = await load("pay_variant.html", PAY_URL, { scripts: BEST, wait: 600 });
+  const hide = hiddenBy(document);
+  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt",
+    "#payTable", ".note", ".text_box04", ".agree p"]) {
+    assert.ok(hide(s), `${s} 숨김`);
+  }
+  for (const s of ["#priceTable", "#agree01", 'label[for="agree01"]', "#payBtn", ".b_btn.color02"]) assert.ok(!hide(s), `${s} 남김`);
+  assert.ok([...document.querySelectorAll("h5")].every((h) => h.closest("[data-bgf-hide]")), "결제정보·약관동의 제목 숨김");
+  assert.equal(document.getElementById("agree01").checked, true);
+  assert.equal(document.querySelector("[data-bgf-pay-root]").tagName, "FORM");
+  assert.ok(document.querySelector("[data-bgf-pay-row]").contains(document.querySelector(".b_btn.color02")));
+});
+
+test("결제 화면(구조 변형): 약관 글 상자가 동의 체크와 같은 덩어리 안", async () => {
+  const { document } = await load("pay_variant.html", PAY_URL, {
+    scripts: BEST, wait: 600,
+    before: (w) => {
+      const d = w.document;
+      const wrap = d.createElement("div");
+      const terms = d.querySelector(".text_box04");
+      terms.replaceWith(wrap);
+      wrap.append(terms, d.querySelector(".agree"));
+    }
+  });
+  const hide = hiddenBy(document);
+  assert.ok(hide(".text_box04") && hide("#payTable"), "약관 글·결제정보 숨김");
+  assert.ok(!hide("#agree01") && !hide('label[for="agree01"]'), "동의 체크 남김");
+});
+
+test("결제 화면(구조 변형): form 없이 평평한 본문, label 이 체크박스를 감쌈, 결제하기가 <button>", async () => {
+  const { document } = await load("pay_variant.html", PAY_URL, {
     scripts: BEST, wait: 600,
     before: (w) => {
       const d = w.document;
@@ -297,7 +314,7 @@ test("결제 화면(구조가 달라도): form 없이 평평한 본문, 안내�
       d.getElementById("payBtn").replaceWith(btn);
     }
   });
-  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
+  const hide = hiddenBy(document);
   for (const s of [".text_box03", "#discountTable", ".process_gov_discount", "#header", "#footer", "#payTable", ".text_box04"]) assert.ok(hide(s), `${s} 숨김`);
   for (const s of ["#priceTable", "#agree01", "#payBtn"]) assert.ok(!hide(s), `${s} 남김`);
   assert.equal(document.getElementById("agree01").checked, true);
@@ -312,8 +329,10 @@ test("결제 화면 진단: 결제 버튼·동의·숨김 개수와 화면 구�
   assert.equal(r.page.css.selectors.agree.count, 1);
   assert.ok(r.page.css.selectors.hidden.count >= 5);
   assert.equal(r.page.pay.agreeChecked, true);
-  assert.ok(r.page.outline.some((l) => /a#payBtn.*결제하기/.test(l)), r.page.outline.join("\n"));
+  assert.ok(r.page.outline.some((l) => /a#apply_payment.*결제하기/.test(l)), r.page.outline.join("\n"));
   assert.ok(!r.page.outline.join("\n").includes("010-0000-0000"), "입력값은 넣지 않음");
+  const all = JSON.stringify(r);
+  assert.ok(!all.includes("홍길동") && !all.includes("MEMBER_NAME"), "본문 인라인 script(회원 이름 등)는 리포트에 넣지 않음");
 });
 
 test("처음 보는 예약 화면(달력·결제하기 둘 다 없음): 예전처럼 안내 + 리포트에 구조 요약", async () => {

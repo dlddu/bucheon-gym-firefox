@@ -340,7 +340,7 @@ test("예약 화면(CSS 적용 상태): 센터·종목 자동 선택 + 조회 �
   await page.ctx.close();
 });
 
-test("결제 화면(CSS + JS): 요금·결제정보·약관·결제하기만, 결제하기가 크고 눌림, 나중에 뜨는 결제창은 안 가림", { skip }, async () => {
+test("결제 화면(CSS + JS, 실제 구조): 요금정보·동의 체크·결제하기만, 결제하기가 크고 눌림, 나중에 뜨는 결제창은 안 가림", { skip }, async () => {
   const page = await open("https://www.best.or.kr/fmcs/1", { styles: css("loading", "base", "reserve") });
   fixtureAt(page, "/fmcs/541", "pay_real.html");
   await page.goto("https://www.best.or.kr/fmcs/541");
@@ -352,22 +352,26 @@ test("결제 화면(CSS + JS): 요금·결제정보·약관·결제하기만, �
   assert.ok(await page.evaluate(() => document.documentElement.classList.contains("bgf-ready")), "로딩 화면 걷힘");
   // 조상이 숨으면 안 그려진다 → getClientRects 로 판단
   const disp = (s) => page.evaluate((s) => (document.querySelector(s).getClientRects().length ? "shown" : "none"), s);
-  for (const s of ["#header", ".sub_visual", ".location", "#footer", ".text_box03", "#discountTable", ".process_gov_discount", ".scroll_txt",
-    "#payTable", ".text_box04", ".agree p"]) {
+  const T = (n) => `[data-t="${n}"]`;
+  for (const s of ["#jump_menu", T("header"), T("visual"), T("footer"), T("banner"), T("discount"), ".process_gov_discount",
+    T("payinfo-title"), T("payinfo"), T("note"), T("terms-title"), T("terms"), T("agree-note")]) {
     assert.equal(await disp(s), "none", `${s} 숨김`);
   }
-  for (const s of ["#priceTable", "#agree01", 'label[for="agree01"]', "#payBtn", ".b_btn.color02"]) assert.notEqual(await disp(s), "none", `${s} 보임`);
-  assert.equal(await page.evaluate(() => document.getElementById("agree01").checked), true, "동의 자동 체크");
+  for (const s of [T("price"), T("agree-label"), "#apply_payment", ".b_btn.color02"]) assert.notEqual(await disp(s), "none", `${s} 보임`);
+  assert.equal(await page.evaluate(() => document.querySelector('input[name="agree_refund"]').checked), true, "동의 자동 체크");
+  const fs = await page.evaluate(() => { const r = document.querySelector("#fdpay fieldset").getBoundingClientRect(); return r.height; });
+  assert.ok(fs < 2, "결제정보를 숨긴 뒤 빈 fieldset 테두리가 남지 않음: " + fs);
 
-  const pay = await probe(page, "#payBtn");
+  const pay = await probe(page, "#apply_payment");
   const cancel = await probe(page, ".b_btn.color02");
   assert.ok(pay.h >= 50 && pay.w > cancel.w && pay.w > 200, "결제하기가 크다: " + JSON.stringify({ pay, cancel }));
+  assert.ok(Math.abs(pay.cy - cancel.cy) < 4 && cancel.h >= 50, "취소 | 결제하기 한 줄: " + JSON.stringify({ pay, cancel }));
   assert.ok(pay.right <= W, "화면 폭 안");
   await page.evaluate((y) => window.scrollBy(0, y - 300), pay.cy);
-  const p2 = await probe(page, "#payBtn");
+  const p2 = await probe(page, "#apply_payment");
   assert.ok(p2.hit, "결제하기 가운데를 누르면 결제하기가 눌림");
   await tap(page, p2.cx, p2.cy);
-  assert.deepEqual(await page.evaluate(() => __clicks), ["payBtn"], "확장은 아무것도 누르지 않았고, 사람이 누른 결제하기만");
+  assert.deepEqual(await page.evaluate(() => __clicks), ["apply_payment"], "확장은 아무것도 누르지 않았고, 사람이 누른 결제하기만");
 
   const bar = await probe(page, "#bgf-bar strong");
   assert.equal(bar.visibility, "visible");
@@ -378,7 +382,7 @@ test("결제 화면(CSS + JS): 요금·결제정보·약관·결제하기만, �
   assert.equal(await disp("#pg_layer"), "shown");
 
   await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
-  for (const s of ["#header", "#discountTable", ".text_box03"]) assert.notEqual(await disp(s), "none", `원래 화면: ${s}`);
+  for (const s of [T("header"), T("discount"), T("banner"), T("payinfo"), T("terms")]) assert.notEqual(await disp(s), "none", `원래 화면: ${s}`);
   await page.ctx.close();
 });
 

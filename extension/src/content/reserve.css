@@ -54,6 +54,8 @@ html:not(.bgf-off).bgf-pay [data-bgf-pay-root] {
   background: #fff !important; border-radius: 12px !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .08) !important;
 }
 html:not(.bgf-off).bgf-pay [data-bgf-pay-root] table { width: 100% !important; }
+/* 안의 것을 숨긴 form·fieldset: 빈 테두리·여백만 없앰 */
+html:not(.bgf-off).bgf-pay [data-bgf-flat] { border: 0 !important; margin: 0 !important; padding: 0 !important; min-width: 0 !important; }
 html:not(.bgf-off).bgf-pay [data-bgf-agree] {
   display: block !important; box-sizing: border-box !important; margin: 12px 0 0 !important; padding: 12px !important;
   border: 2px solid #1f6feb !important; border-radius: 10px !important; background: #f0f6ff !important;
@@ -79,4 +81,12 @@ html:not(.bgf-off).bgf-pay [data-bgf-pay-btn] {
   background: #1f6feb !important; color: #fff !important; border: 0 !important;
   font-size: 18px !important; font-weight: 700 !important; text-decoration: none !important;
 }
-html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > [data-bgf-pay-btn] { flex: 2 1 0 !important; }
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > [data-bgf-pay-btn],
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > :has([data-bgf-pay-btn]) { flex: 2 1 0 !important; }
+/* 실제 화면: 줄 > span > a. span 안의 a 가 칸을 꽉 채우게 */
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > * > a {
+  flex: 1 1 auto !important; display: flex !important; align-items: center !important; justify-content: center !important;
+  box-sizing: border-box !important; width: 100% !important; min-height: 52px !important; margin: 0 !important;
+  float: none !important; border-radius: 10px !important;
+}
+html:not(.bgf-off).bgf-pay [data-bgf-pay-row] > * { padding: 0 !important; }
