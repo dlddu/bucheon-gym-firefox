@@ -204,7 +204,20 @@
     };
     const hidden = { outside: 0, banner: 0, discount: 0, hint: 0, payInfo: 0, agreeNote: 0 };
     let payInfoKept = null;
-    const mark = (el, why) => { if (!hideable(el)) return; el.setAttribute("data-bgf-hide", why); hidden[why]++; };
+    const mark = (el, why) => {
+      // form·fieldset 은 통째로 숨기지 않고(결제창 레이어가 그 안에 생길 수 있음) 안의 보이는 것들을 숨긴다.
+      // 실제 화면: 결제정보 제목·표가 form#fdpay > fieldset 안에 있다(2026-12-08 리포트)
+      if (el.tagName === "FORM" || el.tagName === "FIELDSET") {
+        if (keep.some((k) => el.contains(k))) return;
+        for (const c of [...el.children]) mark(c, why);
+        // 다 숨겨져 빈 틀만 남으면 테두리·여백만 없앤다(숨기지는 않음 — 나중에 그 안에 결제창이 생겨도 보이게)
+        el.setAttribute("data-bgf-flat", "");
+        return;
+      }
+      if (!hideable(el)) return;
+      el.setAttribute("data-bgf-hide", why);
+      hidden[why]++;
+    };
 
     /** start 를 품은 조각부터 end 를 품은 조각 바로 앞까지(공통 부모 아래 형제들) */
     const between = (start, end, why) => {
@@ -251,9 +264,18 @@
     if (agreeBox && agreeBox !== label) {
       for (const el of [...agreeBox.children]) if (el !== label && !el.contains(agree) && !(label && el.contains(label))) mark(el, "agreeNote");
     }
+    //    동의 체크와 결제하기 사이의 형제(실제 화면: 동의 체크 p.chk 뒤의 빨간 안내 div)
+    if (agreeBox && (agreeBox.compareDocumentPosition(pay) & 4) && !agreeBox.contains(pay)) {
+      const lca = B.lowestCommonAncestor([agreeBox, pay]);
+      const top = (n) => { while (n.parentElement !== lca) n = n.parentElement; return n; };
+      const stop = top(pay);
+      for (let el = top(agreeBox).nextElementSibling; el && el !== stop; el = el.nextElementSibling) mark(el, "agreeNote");
+    }
 
     pay.setAttribute("data-bgf-pay-btn", "");
-    const row = pay.parentElement;
+    // 취소 | 결제하기 줄. 실제 화면은 div.btn_wrap.two > span > a 라서 a 만 감싼 span 이면 한 칸 위
+    let row = pay.parentElement;
+    if (row && row.children.length === 1 && row.parentElement && row.parentElement !== root) row = row.parentElement;
     if (row && row !== root && row.children.length <= 4 && !row.querySelector("table")) row.setAttribute("data-bgf-pay-row", "");
     if (agreeBox && agreeBox !== root) agreeBox.setAttribute("data-bgf-agree", "");
     return {

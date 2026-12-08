@@ -298,8 +298,24 @@
   const shortName = (n) => !n || !n.tagName ? String(n) :
     n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") +
     (typeof n.className === "string" && n.className.trim() ? "." + n.className.trim().split(/\s+/).slice(0, 5).join(".") : "");
-  // 입력값·원래 글자 보관 속성은 빼고, 공백을 줄인다
-  const cleanHtml = (h) => String(h || "").replace(/\s(value|data-bgf-orig)="[^"]*"/gi, "").replace(/\s+/g, " ");
+  // 입력값·원래 글자 보관 속성과 <script>·<style> 내용은 빼고, 공백을 줄인다
+  // (결제 화면 본문엔 회원 이름·생년월일을 담은 인라인 script 가 있다 — 리포트에 들어가면 안 됨)
+  const cleanHtml = (h) => String(h || "")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "<$1>…</$1>")
+    .replace(/\s(value|data-bgf-orig)="[^"]*"/gi, "").replace(/\s+/g, " ");
+  /** 요소의 글자(script·style 내용 제외) */
+  const visibleText = (el) => {
+    let t = "";
+    const walk = (n) => {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) t += c.nodeValue;
+        else if (c.nodeType === 1 && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(c.tagName)) walk(c);
+        if (t.length > 400) return;
+      }
+    };
+    walk(el);
+    return t;
+  };
 
   /** 요소 하나를 진단용으로 요약 */
   function describe(el) {
@@ -314,7 +330,7 @@
     }
     return {
       el: shortName(el),
-      text: norm(el.textContent).slice(0, 60),
+      text: norm(visibleText(el)).slice(0, 60),
       href: el.getAttribute("href"),
       onclick: el.getAttribute("onclick") ? el.getAttribute("onclick").slice(0, 120) : null,
       rect: [r.x, r.y, r.width, r.height].map((v) => Math.round(v)),

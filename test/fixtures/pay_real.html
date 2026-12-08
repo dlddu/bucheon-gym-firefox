@@ -1,47 +1,61 @@
 <!doctype html>
-<!-- 2026-12-05 예약신청 뒤 같은 주소(www.best.or.kr/fmcs/541)로 열리는 일일이용신청 "결제" 화면 모형.
-     폰 스크린샷 + v0.2.2 리포트로 확인한 클래스(.text_box04, a.b_btn_long.process_gov_discount, a.b_btn.color02, td.left, em.space02.color-red)로 만들었고,
-     나머지 태그 구조는 추정이다. 확장은 id/class 가 아니라 글자("요금정보"·"할인정보"·"결제정보"·"결제하기"·"동의")로 찾으므로
-     구조가 조금 달라도 동작해야 한다. 실제 구조는 다음 리포트의 page.pay.outline 으로 확인해 이 모형을 맞출 것. -->
+<!-- 2026-12-08 v0.2.6 실기기 리포트(page.outline)로 만든 결제 화면(www.best.or.kr/fmcs/541, 예약신청 뒤 같은 주소).
+     태그·id·class·글자는 리포트 그대로. 입력값·이름 등 개인정보는 가짜. data-t 는 테스트가 요소를 찾으려고 붙인 표시(사이트엔 없음).
+     핵심: 결제정보 제목(div.tt_txt.pdt)과 표가 form#fdpay > fieldset 안에 있고, 동의 체크는 label 이 checkbox 를 감싸며(p.chk),
+     빨간 안내 div 는 동의 체크 뒤 별도 형제, 결제하기·취소는 div.btn_wrap.two > span > a. -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>일일이용신청 &lt; 온라인신청 : 부천도시공사</title></head>
-<body>
-<div id="header"><button type="button" class="mobile_menu">전체메뉴 보기/닫기</button><a href="/fmcs/1">Best 부천도시공사</a><a href="#none">로그아웃</a></div>
-<div class="sub_visual"><h2>일일이용신청</h2><p>시민이 신뢰하는 지속가능한 BEST 공기업</p></div>
-<div class="location"><a href="/fmcs/1" class="home">홈</a><a href="#none">일일이용신청</a></div>
+<body class="site_fmcs menu_design_">
+<div id="jump_menu"><h1>건너뛰기 메뉴</h1><ul><li><a href="#contents">본문 바로가기</a></li><li><a href="#topmenu">주메뉴 바로가기</a></li></ul></div>
+<div id="header" data-t="header"><button type="button" class="mobile_menu">전체메뉴 보기/닫기</button><a href="/fmcs/1">Best 부천도시공사</a></div>
+<div class="sub_visual" data-t="visual"><h2>일일이용신청</h2></div>
 <div id="contents" class="contents">
   <article class="contents_article">
-    <div class="text_box03 color-red"><p>화면 전환시 또는 화면 종료에 따른 재 로그인시<br>예약은 즉시 취소됩니다.<br>바로 결제를 진행하여 주세요.<br>화면에서 10분이상 경과시에도 즉시 취소됩니다.</p></div>
-    <form name="payForm" method="post" action="/fmcs/541">
-      <h4 class="h4_tit">요금정보</h4>
-      <p class="scroll_txt">* 좌우로 이동하여 표 내용을 보실 수 있습니다.</p>
-      <div class="m_table scroll"><table id="priceTable"><tr><th>이용일자</th><th>(회차)시간</th><th>상품명</th><th>성별</th><th>단가</th></tr>
-        <tr><td>2026-12-23</td><td>(1부 - 2시간이용)<br>11:00~14:00</td><td>일일 헬스(남)</td><td>남</td><td>2,600원</td></tr>
-        <tr><th colspan="4">합계</th><td>2,600원</td></tr></table></div>
-
-      <h4 class="h4_tit">할인정보</h4>
-      <p>※ 장애인, 기초생활수급자, 국가유공자, 다자녀 할인 대상자 분들은 아래 [행정감면서비스 이용하기] 버튼을 클릭하여 즉시 할인 받으실 수 있습니다.</p>
-      <p class="scroll_txt">* 좌우로 이동하여 표 내용을 보실 수 있습니다.</p>
-      <div class="m_table scroll"><table id="discountTable"><tr><th>할인사유</th><th>할인률</th></tr><tr><td class="left">만65세이상</td><td>50%</td></tr><tr><th>합계</th><td></td></tr></table></div>
-      <a href="#none" class="b_btn_long process_gov_discount">행정감면서비스 이용하기</a>
-
-      <h5 class="h5_tit">결제정보</h5>
-      <p class="scroll_txt">* 좌우로 이동하여 표 내용을 보실 수 있습니다.</p>
-      <div class="m_table scroll"><table id="payTable">
-        <tr><th>결제방법</th><td class="left"><input type="radio" name="payMethod" id="pay_card" value="CARD" checked><label for="pay_card">신용카드</label></td></tr>
-        <tr><th>이메일</th><td class="left"><input type="text" name="email" id="email" value="user@example.com"></td></tr>
-        <tr><th>휴대전화번호</th><td class="left"><input type="text" name="phone" id="phone" value="010-0000-0000"></td></tr>
-      </table></div>
-      <p class="note">※ 결제성공내역은 개별연락(E-mail, SNS)를 통하여 안내됩니다. 반드시 유효한 정보(E-mail, 휴대전화번호)를 기입하시기 바랍니다.</p>
-
-      <h5 class="h5_tit">약관동의</h5>
-      <div class="text_box04"> <dl> <dt>1. 실내체육시설 이용자 안전수칙 준수</dt> <dt>2. 취소규정 동의</dt> <dd><span class="space01">-</span> <em class="space02 color-red">운동당일 1시간 전까지 취소가능하며 이후에는 취소불가</em></dd> <dd><span class="space01">-</span> <em class="space02 color-red">결제 후 취소시 <b>10%</b>의 취소 수수료 발생</em></dd> <dt class="color-blue">3. 체육센터 운영관리지침 준수</dt> </dl> </div>
-      <div class="agree"><input type="checkbox" id="agree01" name="agree"><label for="agree01">위 이용약관에 동의합니다</label>
-        <p class="color-red">화면 전환 시 또는 화면 종료에 따른 재 로그인 시<br>예약은 즉시 취소됩니다.<br>바로 결제를 진행하여 주세요.<br>화면에서 10분이상 경과시에도 즉시 취소됩니다.</p></div>
-      <div class="b_btn_wrap"><a href="#none" class="b_btn color02">취소</a><a href="#none" class="b_btn color01" id="payBtn">결제하기</a></div>
+    <script>var MEMBER_NAME = '홍길동'; var COMCD = 'BCS01';</script>
+    <div class="result_box" data-t="banner"><strong style="color:red;">화면 전환시 또는 화면 종료에 따른 재 로그인시 예약은 즉시 취소됩니다.<br>바로 결제를 진행하여 주세요.<br>화면에서 10분이상 경과시에도 즉시 취소됩니다.<br><br></strong></div>
+    <h3>요금정보</h3>
+    <div class="m_table scroll02" data-t="price"><div class="table_box"><table>
+      <caption>요금정보: 이용일자,(회차)시간,상품명,성별,단가(원),할인/할증금액,결제금액(원)</caption>
+      <thead><tr><th>이용일자</th><th>(회차)시간</th><th>상품명</th><th>성별</th><th>단가(원)</th><th>할인/할증금액</th><th>결제금액(원)</th></tr></thead>
+      <tbody></tbody>
+      <tbody class="txtcenter"><tr><td>2026-12-24</td><td>(1부 - 2시간이용) 11:00~14:00</td><td>일일 헬스(남)</td><td>남</td><td>2,600원</td><td>1,300원</td><td>1,300원</td></tr></tbody>
+      <tfoot><tr><th>합계</th><td>1,300원</td></tr></tfoot>
+    </table></div></div>
+    <h3>할인정보</h3>
+    <p>※ 장애인, 기초생활수급자, 국가유공자, 다자녀 할인 대상자 분들은 아래 <span>[행정감면서비스 이용하기]</span> 버튼을 클릭하여 즉시 할인 받으실 수 있습니다.</p>
+    <div class="m_table scroll02" data-t="discount"><div class="table_box"><table>
+      <caption>할인정보 : 할인사유, 할인률, 할인금액(원)</caption>
+      <thead><tr><th>할인사유</th><th>할인률</th><th>할인금액(원)</th></tr></thead>
+      <tbody><tr><td>만65세이상</td><td>50%</td><td>1,300원</td></tr></tbody>
+      <tfoot><tr><th>합계</th><td>1,300원</td></tr></tfoot>
+    </table></div></div>
+    <p><a href="#" class="b_btn_long process_gov_discount">행정감면서비스 이용하기</a></p>
+    <form id="pay" name="pay" method="post"><input type="hidden" name="MxID"><input type="hidden" name="MxIssueNO"><input type="hidden" name="FDTid"></form>
+    <form id="fdpay" name="fdpay" method="post">
+      <fieldset>
+        <legend>퍼스트데이터 결제</legend>
+        <input type="hidden" id="PAYDATA" name="PAYDATA"><input type="hidden" id="MxID" name="MxID"><input type="hidden" id="Amount" name="Amount" value="1300">
+        <input type="hidden" id="CardSelect" name="CardSelect"><input type="hidden" id="CcNameOnCard" name="CcNameOnCard">
+        <div class="tt_txt pdt" data-t="payinfo-title">결제정보</div>
+        <div class="hisco_table login" data-t="payinfo"><div class="table_box"><table class="type04 no_thead">
+          <caption>일일이용신청 작성 : 결제방법, 이메일, 휴대전화번호</caption>
+          <tbody>
+            <tr class="line_h"><th>결제방법</th><td class="left"><input type="radio" name="pay_method" id="pay_card" value="card" checked><label for="pay_card">신용카드</label></td></tr>
+            <tr><th>이메일</th><td class="left"><input type="text" class="input_text" id="email" name="email" value="user@example.com"></td></tr>
+            <tr><th>휴대전화번호</th><td class="left"><input type="text" class="input_text" id="mobile_tel" name="mobile_tel" value="010-0000-0000"></td></tr>
+          </tbody>
+        </table></div></div>
+      </fieldset>
     </form>
-    <!-- 결제창(PG) 레이어처럼 처음엔 숨어 있다가 나중에 보이는 요소: 숨김 대상이 되면 안 됨 -->
+    <div class="etc_txt" data-t="note"><p><span class="space01">※</span><span class="space03">결제성공내역은 개별연락(E-mail, SNS)를 통하여 안내합니다. 반드시 유효한 정보(E-mail, 휴대전화번호)를 기입하시기 바랍니다.</span></p></div>
+    <div class="tt_txt pdt" data-t="terms-title">약관동의</div>
+    <div class="text_box04" data-t="terms"> <dl> <dt>1. 실내체육시설 이용자 안전수칙 준수</dt> <dt>2. 취소규정 동의</dt> <dd><span class="space01">-</span> <em class="space02 color-red">운동당일 1시간 전까지 취소가능하며 이후에는 취소불가</em></dd> <dd><span class="space01">-</span> <em class="space02 color-red">결제 후 취소시 <b>10%</b>의 취소 수수료 발생</em></dd> <dt class="color-blue">3. 체육센터 운영관리지침 준수</dt> </dl> </div>
+    <p class="chk"><label data-t="agree-label"><input type="checkbox" name="agree_refund" class="input_checkbox"> 위 이용약관에 동의합니다</label></p>
+    <div style="color:red;" data-t="agree-note">화면 전환 시 또는 화면 종료에 따른 재 로그인 시<br>예약은 즉시 취소됩니다.<br>바로 결제를 진행하여 주세요.<br>화면에서 10분이상 경과시에도 즉시 취소됩니다.<br></div>
+    <p></p>
+    <div class="btn_wrap two" data-t="btns"><span><a href="javascript:fn_cancel()" class="b_btn color02">취소</a></span><span><a href="#" id="apply_payment" class="b_btn color01" title="새창열림">결제하기</a></span></div>
+    <!-- (사이트엔 없음) 결제창 레이어처럼 처음엔 숨어 있다가 나중에 보이는 요소: 숨김 대상이 되면 안 됨 -->
     <div id="pg_layer" style="display:none"><iframe title="결제창"></iframe></div>
   </article>
 </div>
-<div id="footer"><a href="#none">개인정보처리방침</a> [14655] 부천시 원미구 소사로 482</div>
+<div id="footer" data-t="footer"><a href="#none">개인정보처리방침</a> [14655] 부천시 원미구 소사로 482</div>
 </body></html>
