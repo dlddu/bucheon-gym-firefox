@@ -1,0 +1,65 @@
+/* KPN 퍼스트페이 카드 결제창 — 약관 화면(pg.firstpay.co.kr/jsp/crdt/m/terms.jsp)
+ * 금액 · 전체동의 · 취소 | 다음 만 크게 남긴다. 실제 구조(2026-12-08 리포트):
+ *   #base_wrap > #title_wrap(로고·상호) / #top_info li.top_info_list1(금액)·2(상품명)·3(제공기간)
+ *   / #content_wrap ul.chk-list > li(#all_agree 전체동의) + li×3(agree1·3·4, 자세히보기)
+ *   / #submit_wrap li#cancel > a, li#next > a / #copy_wrap / #language_wrap
+ * 전체동의를 눌러도 개별 동의가 덜 체크되면(사이트 스크립트가 안 따라 체크하면) 그 줄은 다시 보인다.
+ * 아무것도 자동으로 누르지 않는다. 구조가 바뀌어 #all_agree 가 없으면 아무것도 안 바꾼다. */
+
+html:not(.bgf-off) body:has(#content_wrap #all_agree) {
+  margin: 0 !important; padding: 0 0 64px !important; background: #f4f6f8 !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#title_wrap, #copy_wrap, #language_wrap, .top_info_list2, .top_info_list3, .cont_txt1) {
+  display: none !important;
+}
+/* 개별 동의 줄: 숨김. 단 전체동의가 체크됐는데 덜 체크된 줄은 다시 보임 */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .chk-list > li:not(:has(#all_agree)) { display: none !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .chk-list:has(#all_agree:checked) > li:has(input[type="checkbox"]:not(:checked)) {
+  display: flex !important; align-items: center !important; gap: 8px !important; padding: 10px 4px !important; font-size: 15px !important;
+}
+
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wrap, #submit_wrap) {
+  box-sizing: border-box !important; max-width: 560px !important; margin: 12px auto !important; padding: 0 12px !important;
+  background: transparent !important; float: none !important; width: auto !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wrap, #submit_wrap) ul {
+  margin: 0 !important; padding: 0 !important; list-style: none !important;
+}
+
+/* 금액 */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list1 {
+  display: flex !important; justify-content: space-between !important; align-items: baseline !important;
+  padding: 18px 16px !important; border-radius: 12px !important; background: #1f2340 !important; color: #fff !important;
+  font-size: 18px !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list1 > * { float: none !important; color: inherit !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .top_info_list1 .top_info_txt2 { font-size: 26px !important; font-weight: 700 !important; }
+
+/* 전체동의: 줄 전체가 눌리는 큰 칸(label 이 줄을 덮음) */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .chk-list > li:has(#all_agree) {
+  position: relative !important; display: flex !important; align-items: center !important; gap: 12px !important;
+  min-height: 64px !important; padding: 0 16px !important; box-sizing: border-box !important;
+  border: 2px solid #1f6feb !important; border-radius: 12px !important; background: #f0f6ff !important;
+  font-size: 20px !important; font-weight: 700 !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) .chk-list > li:has(#all_agree:checked) { background: #dbeafe !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #all_agree {
+  width: 26px !important; height: 26px !important; margin: 0 !important; vertical-align: middle !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) label[for="all_agree"]::after {
+  content: "" !important; position: absolute !important; inset: 0 !important;
+}
+
+/* 취소 | 다음: 한 줄, 다음을 크게 */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap ul { display: flex !important; gap: 10px !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li {
+  float: none !important; width: auto !important; flex: 1 1 0 !important; margin: 0 !important; padding: 0 !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li#next { flex: 2 1 0 !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li > a {
+  display: flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important;
+  box-sizing: border-box !important; width: 100% !important; min-height: 60px !important; margin: 0 !important;
+  border-radius: 12px !important; font-size: 20px !important; font-weight: 700 !important; text-decoration: none !important;
+}
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li#cancel > a { background: #fff !important; color: #222 !important; border: 1px solid #c8ccd4 !important; }
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li#next > a { background: #1f6feb !important; color: #fff !important; border: 0 !important; }

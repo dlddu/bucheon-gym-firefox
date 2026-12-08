@@ -34,10 +34,10 @@ async function open(url, { styles, width = W } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const routes = {
     "/fmcs/1": "home_real_out.html", "/fmcs/198": "login198_real.html", "/fmcs/541": "reserve_real.html",
-    "/sso/usr/bucheon/login/view": "sso_real.html"
+    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html"
   };
   const visited = [];
-  await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr)\//, (route) => {
+  await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr|pg\.firstpay\.co\.kr)\//, (route) => {
     const u = new URL(route.request().url());
     if (route.request().resourceType() === "document") visited.push(u.pathname);
     const fixture = ctx._fixtures && ctx._fixtures[u.pathname] || routes[u.pathname];
@@ -250,6 +250,33 @@ test("예약 화면: 선택 상자·달력·시간표만, 안내문·취소규�
   await page.ctx.close();
 });
 
+test("예약 화면 상품선택: 상품이 하나이고 골라져 있으면 숨김, 안 골라졌거나 여러 개면 보임, 예약신청은 늘 보임", { skip }, async () => {
+  const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("base", "reserve") });
+  const shown = (s) => page.evaluate((s) => document.querySelector(s).getClientRects().length > 0, s);
+  const product = '#reservationSection > .all_day';
+  assert.equal(await shown(product), false, "하나 + 골라짐 → 숨김");
+  assert.equal(await shown("#reservationBtn"), true, "예약신청 보임");
+  const btn = await probe(page, "#reservationBtn");
+  assert.ok(btn.hit, "예약신청 누를 수 있음");
+
+  await page.evaluate(() => { document.getElementById("item0").checked = false; });
+  assert.equal(await shown(product), true, "안 골라짐 → 보임(직접 고르게)");
+
+  await page.evaluate(() => {
+    document.getElementById("item0").checked = true;
+    const tr = document.querySelector("#item0").closest("tr");
+    const tr2 = tr.cloneNode(true);
+    tr2.querySelector("input").id = "item1";
+    tr2.querySelector("input").checked = false;
+    tr.after(tr2);
+  });
+  assert.equal(await shown(product), true, "상품 여러 개 → 보임");
+
+  await page.evaluate(() => { document.getElementById("item1").remove(); document.documentElement.classList.add("bgf-off"); });
+  assert.equal(await shown(product), true, "원래 화면");
+  await page.ctx.close();
+});
+
 test("예약 화면: #resveList 가 없으면(구조 변경) 아무것도 숨기지 않음", { skip }, async () => {
   const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("base", "reserve") });
   await page.evaluate(() => document.getElementById("resveList").remove());
@@ -383,6 +410,47 @@ test("결제 화면(CSS + JS, 실제 구조): 요금정보·동의 체크·결�
 
   await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
   for (const s of [T("header"), T("discount"), T("banner"), T("payinfo"), T("terms")]) assert.notEqual(await disp(s), "none", `원래 화면: ${s}`);
+  await page.ctx.close();
+});
+
+test("결제창 약관(pg.css + pg.js, 실제 구조): 금액·전체동의·취소|다음만, 전체동의는 줄 어디를 눌러도 체크, 자동 클릭 없음", { skip }, async () => {
+  const page = await open("https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp", { styles: css("base", "pg") });
+  fixtureAt(page, "/jsp/crdt/m/terms.jsp", "pg_terms.html");
+  await page.goto("https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp");
+  await page.evaluate(() => {
+    window.__clicks = [];
+    document.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a) { e.preventDefault(); __clicks.push(a.closest("li").id); } }, true);
+  });
+  await runContent(page, ["common", "pg"], {}, 300);
+  const shown = (s) => page.evaluate((s) => document.querySelector(s).getClientRects().length > 0, s);
+  for (const s of ["#title_wrap", ".top_info_list2", ".top_info_list3", ".cont_txt1", "#agree1", "#agree3", "#agree4", "#agree1_info", "#copy_wrap", "#language_wrap"]) {
+    assert.equal(await shown(s), false, `${s} 숨김`);
+  }
+  for (const s of [".top_info_list1", "#all_agree", 'label[for="all_agree"]', "#cancel a", "#next a", "#bgf-bar"]) assert.equal(await shown(s), true, `${s} 보임`);
+  assert.equal(await page.evaluate(() => document.getElementById("all_agree").checked), false, "자동 체크 안 함");
+  assert.deepEqual(await page.evaluate(() => __clicks), [], "자동 클릭 안 함");
+
+  const row = await probe(page, '.chk-list > li:has(#all_agree)');
+  assert.ok(row.h >= 60 && row.w > 300, "전체동의 줄이 크다: " + JSON.stringify(row));
+  await tap(page, row.left + row.w * 0.8, row.cy); // 글자 말고 줄 오른쪽 빈 곳
+  assert.equal(await page.evaluate(() => document.getElementById("all_agree").checked), true, "줄 어디를 눌러도 전체동의 체크");
+
+  // 사이트가 개별 동의를 따라 체크하지 않는 경우: 덜 체크된 줄이 다시 보여 직접 체크할 수 있음
+  assert.equal(await shown("#agree1"), true, "전체동의만 체크되고 개별은 아직 → 개별 줄 다시 보임");
+  await page.evaluate(() => ["agree1", "agree3", "agree4"].forEach((id) => { document.getElementById(id).checked = true; }));
+  assert.equal(await shown("#agree1"), false, "다 체크되면 다시 숨김");
+
+  const cancel = await probe(page, "#cancel a");
+  const next = await probe(page, "#next a");
+  assert.ok(next.h >= 56 && next.w > cancel.w && Math.abs(next.cy - cancel.cy) < 4 && next.right <= W, "취소 | 다음 한 줄, 다음이 큼: " + JSON.stringify({ cancel, next }));
+  await page.evaluate((y) => window.scrollBy(0, y - 300), next.cy);
+  const n2 = await probe(page, "#next a");
+  assert.ok(n2.hit, "다음 가운데를 누르면 다음이 눌림");
+  await tap(page, n2.cx, n2.cy);
+  assert.deepEqual(await page.evaluate(() => __clicks), ["next"]);
+
+  await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
+  for (const s of ["#title_wrap", "#agree1", "#copy_wrap"]) assert.equal(await shown(s), true, `원래 화면: ${s}`);
   await page.ctx.close();
 });
 
