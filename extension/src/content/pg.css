@@ -18,9 +18,16 @@ html:not(.bgf-off) body:has(#content_wrap #all_agree) .chk-list:has(#all_agree:c
   display: flex !important; align-items: center !important; gap: 8px !important; padding: 10px 4px !important; font-size: 15px !important;
 }
 
+/* 남은 세 덩어리(금액·전체동의·취소|다음)를 화면 세로 가운데로(아래 바 64px 빼고) */
+html:not(.bgf-off) body:has(#content_wrap #all_agree) #base_wrap {
+  display: flex !important; flex-direction: column !important; justify-content: center !important;
+  box-sizing: border-box !important; min-height: calc(100vh - 64px) !important; min-height: calc(100dvh - 64px) !important;
+  width: auto !important; max-width: none !important; margin: 0 !important; padding: 12px 0 !important;
+  float: none !important; position: static !important; transform: none !important;
+}
 html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wrap, #submit_wrap) {
-  box-sizing: border-box !important; max-width: 560px !important; margin: 12px auto !important; padding: 0 12px !important;
-  background: transparent !important; float: none !important; width: auto !important;
+  box-sizing: border-box !important; max-width: 560px !important; margin: 6px auto !important; padding: 0 12px !important;
+  background: transparent !important; float: none !important; width: 100% !important; flex: none !important;
 }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) :is(#top_info, #content_wrap, #submit_wrap) ul {
   margin: 0 !important; padding: 0 !important; list-style: none !important;

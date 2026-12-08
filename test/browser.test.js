@@ -430,6 +430,11 @@ test("결제창 약관(pg.css + pg.js, 실제 구조): 금액·전체동의·취
   assert.equal(await page.evaluate(() => document.getElementById("all_agree").checked), false, "자동 체크 안 함");
   assert.deepEqual(await page.evaluate(() => __clicks), [], "자동 클릭 안 함");
 
+  const top = await probe(page, ".top_info_list1");
+  const bottom = await probe(page, "#next a");
+  const mid = (top.top + top.top + (bottom.top + bottom.h - top.top)) / 2;
+  assert.ok(Math.abs(mid - (H - 64) / 2) < 30, `세로 가운데(아래 바 빼고): 위 ${top.top}, 아래 ${bottom.top + bottom.h}, 가운데 ${mid} vs ${(H - 64) / 2}`);
+
   const row = await probe(page, '.chk-list > li:has(#all_agree)');
   assert.ok(row.h >= 60 && row.w > 300, "전체동의 줄이 크다: " + JSON.stringify(row));
   await tap(page, row.left + row.w * 0.8, row.cy); // 글자 말고 줄 오른쪽 빈 곳
