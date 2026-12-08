@@ -277,6 +277,45 @@ test("예약 화면 상품선택: 상품이 하나이고 골라져 있으면 숨
   await page.ctx.close();
 });
 
+test("예약 화면 상품선택: 하나뿐인데 아직 안 골라진 순간엔 '불러오는 중…'(깜빡임 대신), 2초 지나도 그대로면 표를 보임", { skip }, async () => {
+  const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("base", "reserve") });
+  const product = "#reservationSection > .all_day";
+  const state = () => page.evaluate((s) => {
+    const box = document.querySelector(s);
+    const td = box.querySelector("td.itemclick");
+    return {
+      shown: box.getClientRects().length > 0, h: Math.round(box.getBoundingClientRect().height),
+      table: getComputedStyle(td).visibility, loading: getComputedStyle(box, "::after").content
+    };
+  }, product);
+  // 사이트가 상품 상자를 새로 그린 직후(아직 안 골라짐)
+  await page.evaluate(() => {
+    const box = document.querySelector("#reservationSection > .all_day");
+    const fresh = box.cloneNode(true);
+    fresh.querySelector("#item0").checked = false;
+    fresh.querySelector("#item0").removeAttribute("checked");
+    box.replaceWith(fresh);
+  });
+  let st = await state();
+  assert.equal(st.shown, true);
+  assert.equal(st.table, "hidden", "표는 안 보이고");
+  assert.match(st.loading, /불러오는 중/, "불러오는 중… 보임");
+  assert.ok(st.h <= 52, "작은 칸만 차지: " + st.h);
+  // 사이트가 곧 골라 주면 → 상자째 숨김
+  await page.evaluate(() => { document.getElementById("item0").checked = true; });
+  assert.equal((await state()).shown, false);
+
+  // 2초가 지나도 안 골라지면 표를 보임(직접 고르게)
+  await page.evaluate(() => { document.getElementById("item0").checked = false; });
+  await page.waitForTimeout(2300);
+  st = await state();
+  assert.equal(st.table, "visible", JSON.stringify(st));
+  assert.ok(st.h > 80, "표 높이만큼: " + st.h);
+  const radio = await probe(page, "#item0");
+  assert.ok(radio.hit, "상품을 직접 고를 수 있음");
+  await page.ctx.close();
+});
+
 test("예약 화면: #resveList 가 없으면(구조 변경) 아무것도 숨기지 않음", { skip }, async () => {
   const page = await open("https://www.best.or.kr/fmcs/541", { styles: css("base", "reserve") });
   await page.evaluate(() => document.getElementById("resveList").remove());
@@ -423,10 +462,21 @@ test("결제창 약관(pg.css + pg.js, 실제 구조): 금액·전체동의·취
   });
   await runContent(page, ["common", "pg"], {}, 300);
   const shown = (s) => page.evaluate((s) => document.querySelector(s).getClientRects().length > 0, s);
-  for (const s of ["#title_wrap", ".top_info_list2", ".top_info_list3", ".cont_txt1", "#agree1", "#agree3", "#agree4", "#agree1_info", "#copy_wrap", "#language_wrap"]) {
+  for (const s of ["#title_wrap", ".top_info_list3", ".cont_txt1", "#agree1", "#agree3", "#agree4", "#agree1_info", "#copy_wrap", "#language_wrap"]) {
     assert.equal(await shown(s), false, `${s} 숨김`);
   }
-  for (const s of [".top_info_list1", "#all_agree", 'label[for="all_agree"]', "#cancel a", "#next a", "#bgf-bar"]) assert.equal(await shown(s), true, `${s} 보임`);
+  for (const s of [".top_info_list1", ".top_info_list2", "#all_agree", 'label[for="all_agree"]', "#cancel a", "#next a", "#bgf-bar"]) assert.equal(await shown(s), true, `${s} 보임`);
+  // 사이트가 li 에 그린 버튼 모양·덩어리 가로줄이 남지 않음(둥근 버튼 뒤로 비치던 것)
+  const look = await page.evaluate(() => {
+    const cs = (s) => getComputedStyle(document.querySelector(s));
+    return {
+      next: [cs("#next").backgroundColor, cs("#next").borderTopWidth], cancel: [cs("#cancel").backgroundColor, cs("#cancel").borderTopWidth],
+      line: cs("#content_wrap").borderTopWidth, topBg: cs("#top_info").backgroundColor
+    };
+  });
+  assert.deepEqual(look, { next: ["rgba(0, 0, 0, 0)", "0px"], cancel: ["rgba(0, 0, 0, 0)", "0px"], line: "0px", topBg: "rgba(0, 0, 0, 0)" }, JSON.stringify(look));
+  const nextA = await probe(page, "#next a"), nextLi = await probe(page, "#next");
+  assert.ok(Math.abs(nextA.h - nextLi.h) < 1 && Math.abs(nextA.w - nextLi.w) < 1, "li 가 버튼보다 크지 않음: " + JSON.stringify({ nextA, nextLi }));
   assert.equal(await page.evaluate(() => document.getElementById("all_agree").checked), false, "자동 체크 안 함");
   assert.deepEqual(await page.evaluate(() => __clicks), [], "자동 클릭 안 함");
 

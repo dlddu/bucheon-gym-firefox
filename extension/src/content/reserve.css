@@ -16,11 +16,31 @@ html:not(.bgf-off) body:has(#resveList) *:not(:has(#resveList)):not(#resveList, 
 html:not(.bgf-off).bgf-preset-ok body:has(#resveList) .drop_box { display: none !important; }
 
 /* 상품선택(#reservationSection 안 상품 라디오 상자): 상품이 하나뿐이고 이미 골라져 있을 때만 숨김.
- * 여러 개이거나 안 골라졌으면(= 고르지 않은 상품 라디오가 있으면) 그대로 보여 직접 고르게 한다.
+ * 여러 개이면 그대로 보여 직접 고르게 한다(하나인데 안 골라졌으면 아래 "불러오는 중…").
  * 실제 구조(2026-12-08 리포트): #reservationSection > div.all_day > p.tt "상품선택" + table … input#item0[name=item_detail] */
 html:not(.bgf-off) #reservationSection > :has(input[name="item_detail"]):not(:has(input[name="item_detail"]:not(:checked))) {
   display: none !important;
 }
+
+/* 상품이 하나뿐인데 아직 안 골라졌을 때 = 시간을 고른 직후 사이트가 곧 골라 주기 전(깜빡이던 순간).
+ * 표 대신 작은 "불러오는 중…"을 보이고, 2초가 지나도 그대로면(사이트가 안 골라 주면) 표를 보여 직접 고르게 한다.
+ * 상품이 여러 개면 기다리지 않고 바로 보인다. */
+html:not(.bgf-off) #reservationSection > :has(input[name="item_detail"]:not(:checked)):not(:has(tr + tr input[name="item_detail"])) {
+  position: relative !important;
+  animation: bgf-product-box 0s linear 2s both !important;
+}
+html:not(.bgf-off) #reservationSection > :has(input[name="item_detail"]:not(:checked)):not(:has(tr + tr input[name="item_detail"])) > * {
+  animation: bgf-product-show 0s linear 2s both !important;
+}
+html:not(.bgf-off) #reservationSection > :has(input[name="item_detail"]:not(:checked)):not(:has(tr + tr input[name="item_detail"]))::after {
+  content: "불러오는 중…" !important; position: absolute !important; inset: 0 !important; z-index: 1 !important;
+  display: flex !important; align-items: center !important; justify-content: center !important;
+  background: #fff !important; color: #667085 !important; font-size: 15px !important;
+  animation: bgf-product-wait 0s linear 2s forwards !important;
+}
+@keyframes bgf-product-box { from { max-height: 52px; overflow: hidden; } to { max-height: none; overflow: visible; } }
+@keyframes bgf-product-show { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes bgf-product-wait { to { visibility: hidden; opacity: 0; } }
 
 /* 조상: 레이아웃 효과 제거 → 가운데 한 열 */
 html:not(.bgf-off) body:has(#resveList) *:has(#resveList) {
