@@ -37,6 +37,19 @@
       <div class="time_box"><p>시간대별 신청 : 2026.12.02</p>
         <table class="time"><tr><th>선택</th><th>구분</th><th>시간</th><th>사전예약인원</th><th>남자잔여석</th><th>여자잔여석</th></tr><tbody id="timeList"></tbody></table>
       </div>
+      <!-- 시간을 고르면 보이는 상품선택·예약신청 영역(2026-12-08 v0.2.8 리포트 reserveOutline 그대로) -->
+      <div id="reservationSection">
+        <div class="all_day padding scroll">
+          <p class="tt">상품선택</p>
+          <div class="table_box"><table>
+            <caption>일일이용신청 신청 테이블</caption>
+            <colgroup><col><col><col><col><col></colgroup>
+            <thead><tr><th>선택</th><th>상품명</th><th>회원할인</th><th>성별</th><th>요금</th></tr></thead>
+            <tbody><tr><td class="radio"><span><input type="radio" id="item0" name="item_detail" checked></span></td><td id="item_nm_I000050" class="itemclick">일일 헬스(남)</td><td class="itemclick">미적용</td><td class="itemclick">남</td><td class="itemclick">2,600원</td></tr></tbody>
+          </table></div>
+        </div>
+        <div class="btn_wrap"><a href="#" class="b_btn_res color01" id="reservationBtn" onclick="return false;">예약신청</a></div>
+      </div>
     </div>
     <input type="hidden" id="inputCenter"><input type="hidden" id="inputCenterNm"><input type="hidden" id="inputSubject">
   </article>

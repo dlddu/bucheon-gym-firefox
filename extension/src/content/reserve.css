@@ -15,6 +15,13 @@ html:not(.bgf-off) body:has(#resveList) *:not(:has(#resveList)):not(#resveList, 
 }
 html:not(.bgf-off).bgf-preset-ok body:has(#resveList) .drop_box { display: none !important; }
 
+/* 상품선택(#reservationSection 안 상품 라디오 상자): 상품이 하나뿐이고 이미 골라져 있을 때만 숨김.
+ * 여러 개이거나 안 골라졌으면(= 고르지 않은 상품 라디오가 있으면) 그대로 보여 직접 고르게 한다.
+ * 실제 구조(2026-12-08 리포트): #reservationSection > div.all_day > p.tt "상품선택" + table … input#item0[name=item_detail] */
+html:not(.bgf-off) #reservationSection > :has(input[name="item_detail"]):not(:has(input[name="item_detail"]:not(:checked))) {
+  display: none !important;
+}
+
 /* 조상: 레이아웃 효과 제거 → 가운데 한 열 */
 html:not(.bgf-off) body:has(#resveList) *:has(#resveList) {
   float: none !important; position: static !important;

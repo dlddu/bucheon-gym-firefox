@@ -1,5 +1,5 @@
 /* pg.firstpay.co.kr (KPN 퍼스트페이 카드 결제창) — 결제하기를 누르면 열린다.
- * 지금은 진단만: 아래 바(리포트) + 화면 구조 요약. 화면 정리·자동 입력·자동 클릭은 하지 않는다.
+ * 아래 바(리포트·원래 화면) + 화면 구조 요약. 화면 정리는 pg.css(약관 화면)가 CSS 로만 한다. 자동 입력·자동 클릭은 하지 않는다.
  * 카드 결제 화면이므로
  *  - 탭 기록(watchTaps)을 남기지 않는다(보안 키패드를 누른 위치가 기록되면 안 됨)
  *  - 리포트엔 입력값을 넣지 않고(outline 은 value 를 안 읽음), 글자의 긴 숫자·이메일은 가린다
@@ -35,8 +35,9 @@
     outline: B.outline(document.body, { maxLines: 400, mask: true })
   }));
 
-  function main() {
+  async function main() {
     B.trace("pg-page", { path: location.pathname });
+    try { B.setCleanup(document, (await B.getState()).settings.cleanup); } catch (e) { /* 설정을 못 읽어도 정리는 켠 채로 */ }
     B.mountBar(document, { title: "결제창" });
   }
 
