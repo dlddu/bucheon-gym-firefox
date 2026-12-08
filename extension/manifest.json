@@ -27,7 +27,8 @@
     "storage",
     "https://www.best.or.kr/*",
     "https://best.or.kr/*",
-    "https://sso.bucheon.go.kr/*"
+    "https://sso.bucheon.go.kr/*",
+    "https://pg.firstpay.co.kr/*"
   ],
   "content_scripts": [
     {
@@ -114,6 +115,19 @@
         "src/content/loading.css"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://pg.firstpay.co.kr/*"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/pg.js"
+      ],
+      "css": [
+        "src/content/base.css"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "browser_action": {

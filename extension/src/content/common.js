@@ -376,6 +376,37 @@
   /** 페이지별 진단 함수 등록 — 리포트를 만들 때 호출된다 */
   function registerDiag(fn) { diags.push(fn); }
 
+  /** 글자에서 개인정보로 보일 만한 것 가리기: 4자리 이상 숫자 → ####, 이메일 → ***@*** (금액 "1,300" 은 그대로) */
+  const maskText = (t) => String(t).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "***@***").replace(/\d{4,}/g, (m) => "#".repeat(m.length));
+
+  /**
+   * 화면 구조 요약(태그#id.class + 몇 가지 속성 + 자기 글자) — 처음 보는 화면을 리포트만으로 파악하려고.
+   * 입력값(value)·script 내용은 넣지 않고, href 의 쿼리 문자열은 뺀다. mask: 글자의 긴 숫자·이메일 가림(결제창용)
+   */
+  function outline(root, { maxDepth = 8, maxLines = 220, mask = false } = {}) {
+    const lines = [];
+    const walk = (el, depth) => {
+      if (lines.length >= maxLines || !el || el.nodeType !== 1) return;
+      if (["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "SVG", "svg", "TEMPLATE"].includes(el.tagName) || el.closest(".bgf-ui")) return;
+      let t = ownText(el).slice(0, 40);
+      if (mask) t = maskText(t);
+      const extra = ["type", "name", "for", "href", "onclick", "data-bgf-hide"].filter((a) => el.hasAttribute(a))
+        .map((a) => {
+          let v = String(el.getAttribute(a));
+          if (a === "href") v = v.split("?")[0];
+          if (mask) v = maskText(v);
+          return `${a}=${v.slice(0, 40)}`;
+        }).join(" ");
+      let disp = "";
+      try { if (el.ownerDocument.defaultView.getComputedStyle(el).display === "none") disp = " [none]"; } catch (e) { /* 무시 */ }
+      lines.push(`${"  ".repeat(depth)}${shortName(el)}${extra ? " {" + extra + "}" : ""}${disp}${t ? " — " + t : ""}`);
+      if (depth < maxDepth) for (const c of el.children) walk(c, depth + 1);
+    };
+    walk(root, 0);
+    if (lines.length >= maxLines) lines.push("…(생략)");
+    return lines;
+  }
+
   async function buildReport() {
     await flushTrace();
     let state = null;
@@ -488,6 +519,6 @@
     setCleanup, cleanupOn, markReady, quietAfterChange, mountBar,
     findLoginFields, setValue, fillLogin, findSubmit, submitLogin, waitFor, isLoggedIn,
     autoLogin, toast,
-    trace, traceNow, describe, shortName, registerDiag, buildReport, showReport, watchTaps, hitAt
+    trace, traceNow, describe, shortName, registerDiag, buildReport, showReport, watchTaps, hitAt, outline, maskText
   };
 })();
