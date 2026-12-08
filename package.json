@@ -1,6 +1,6 @@
 {
   "name": "bucheon-gym-firefox",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "description": "부천도시공사 헬스장 일일이용 예약 도우미 Firefox 확장",
   "scripts": {
