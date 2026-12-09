@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- pg.firstpay.co.kr/jsp/crdt/m/start.jsp (KPN 퍼스트페이 카드 선택·인증 화면).
+     #card_list 까지는 2026-12-09 v0.2.10 리포트(outline) 그대로. 그 뒤(할부·앱카드·취소/다음·하단)는 리포트가 잘려서
+     스크린샷 보고 추정한 것 — 다음 리포트(숨은 입력칸은 개수만 찍음)로 맞출 것. 값은 가짜.
+     insControl 은 사이트 스크립트 흉내(고른 카드를 #card_selected 에 표시). #keypad_layer 는 나중에 뜨는 키패드 흉내. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>[퍼스트페이]인터넷 결제 서비스</title>
+<style>/* 사이트 CSS 흉내 */ .fl{float:left} .fr{float:right} ul{list-style:none;padding:0;margin:0;overflow:hidden}
+  #top_info{background:#1f2340;color:#fff} .li_btn{width:45%;height:46px;line-height:46px} #cancel{border:1px solid #ccc} #next{background:#1f2340}
+  #next a{color:#fff} .select_card{border:1px solid #999;width:40%} .app_card_list li{display:inline-block;border:1px solid #ccc;width:60px;height:60px}</style>
+<script>
+  var CARDS = { "07": "KB국민", "01": "비씨", "03": "삼성", "02": "신한" };
+  function insControl(flag, code) {
+    document.getElementById("card_selected").textContent = CARDS[code];
+    document.querySelector('#crdtform input[name="CardSelect"]').value = code;
+    document.getElementById("card_list").style.display = "none";
+  }
+</script></head>
+<body>
+<form id="crdtform" name="crdtform" method="post"><input type="hidden" name="MxID" value="SECRET-MXID-123456"><input type="hidden" name="CardSelect"><input type="hidden" id="CardNo" name="CardNo"></form>
+<form name="xansimform" method="post"><input type="hidden" name="order_amount" value="1300"></form>
+<div id="cert_show" style="display:none"><iframe id="CERT_SHOW_FRAME" name="CERT_SHOW_FRAME"></iframe></div>
+<div id="base_wrap">
+  <form id="crdtuiform" name="crdtuiform">
+    <input type="hidden" name="MxID"><input type="hidden" name="card_select">
+    <div id="title_wrap"><span class="logo"><img alt=""></span><span class="company_name">부천시청_소사국민체육센터(온라인)</span></div>
+    <div id="top_info"><ul>
+      <li class="top_info_list1"><span class="fl top_info_txt1">금액</span><span class="fr bold top_info_txt2">1,300 원</span></li>
+      <li class="top_info_list2"><span class="fl top_info_txt1">상품명</span><span class="fr bold top_info_txt2">일일 헬스(남)</span></li>
+      <li class="top_info_list3"><span class="fl top_info_txt1">제공기간</span><span class="fr bold top_info_txt2">별도 제공기간 없음</span></li>
+    </ul></div>
+    <div id="content_wrap"><ul><li><span class="fl bold cont_txt1">신용카드 - 카드선택/인증</span></li></ul></div>
+    <div id="card_wrap"><ul id="select_card_wrap">
+      <li id="card_select_title" class="fl card_title">신용카드 선택</li>
+      <li id="card_select_base" class="fr select_card"><a id="card-select-href" href="#"><span id="card_selected" class="fl bold card_txt1">신용카드 선택</span><span class="fr card_arrow1 bold arrow_bg"></span></a></li>
+      <li id="card_select_show" class="fr select_card" style="display:none"><span class="fl bold card_txt2">신용카드 선택</span><span class="fr card_arrow2 bold arrow_bg"></span></li>
+    </ul></div>
+    <div id="content_wrap3"><ul id="card_list" style="display:none"><li class="card_list_bg">
+      <span id="kbCard" class="card_btn2" onclick="javascript:insControl('N','07');">KB국민</span>
+      <span id="bcCard" class="card_btn2" onclick="javascript:insControl('N','01');">비씨</span>
+      <span id="ssCard" class="card_btn2" onclick="javascript:insControl('N','03');">삼성</span>
+      <span id="shCard" class="card_btn2" onclick="javascript:insControl('N','02');">신한</span>
+    </li></ul></div>
+    <!-- 이하 추정 -->
+    <div id="inst_wrap"><ul><li class="fl">할부개월선택</li><li class="fr"><span class="inst_box">일시불</span></li></ul></div>
+    <div id="app_card_wrap"><p class="app_title">쉽고 빠른 <em>앱카드</em> 결제</p>
+      <ul class="app_card_list"><li><a href="#" onclick="return false;">KB국민</a></li><li><a href="#" onclick="return false;">신한</a></li><li><a href="#" onclick="return false;">삼성</a></li></ul></div>
+  </form>
+  <div id="submit_wrap"><ul>
+    <li id="cancel" class="fl li_btn bold"><a href="#">취소</a></li>
+    <li id="next" class="fr li_btn bold"><a href="#"><span>다음</span><span class="arrow"></span><span class="arrow"></span></a></li>
+  </ul></div>
+  <div id="copy_wrap"><ul id="copy"><li class="copy">안전하고 믿을 수 있는 결제 서비스 (문의 : 1544-7300)</li></ul></div>
+</div>
+<div id="keypad_layer" style="display:none"><iframe src="https://pg.firstpay.co.kr/jsp/keypad/keypad-core.html" title="키패드"></iframe></div>
+</body></html>
