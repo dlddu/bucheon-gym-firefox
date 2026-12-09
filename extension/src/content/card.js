@@ -1,8 +1,7 @@
 /* 카드사 인증 창 — 삼성카드 vbv.samsungcard.co.kr (결제창 pg.firstpay.co.kr 안의 iframe CERT_SHOW_FRAME 으로 뜸).
  * 2026-12-09 리포트: xansimstart.jsp 의 x_form → https://vbv.samsungcard.co.kr/VbV/mobile/MBITFX201.htm (POST)
  * 화면(스크린샷): Samsung Card·X / 모니모 앱 설치하기 / "삼성카드 앱카드가 이사왔어요. monimo pay 결제 >" / 오픈앱카드 / 다른결제 / 간편결제
- * 사용자 요청: "monimo pay 결제" 만 남기기. 내부 구조는 아직 모르므로 글자로 찾는다:
- *   "monimo pay 결제" 를 품은 가장 큰 덩어리 중 다른 선택지 글자는 품지 않는 것 = 그 카드 칸 → 그것만 남기고
+ * 사용자 요청: "monimo pay 결제" 만 남기기. 그 칸(appCardCall 링크, 없으면 글자)을 찾아 그것만 남기고
  *   그때 보이던 나머지에 data-bgf-hide(card.css 가 숨김). 못 찾으면 아무것도 안 바꿈.
  * 누르지 않는다. 입력값·탭 기록을 남기지 않는다. 구조 요약(가림 처리)만 기록해 다음 리포트로 맞춘다. */
 (function () {
@@ -10,28 +9,30 @@
   const B = globalThis.BGF;
   if (!B) return;
 
-  const KEEP = "monimopay결제";
-  const OTHERS = ["오픈앱카드", "다른결제", "간편결제", "모니모앱설치하기", "앱설치"];
+  // 2026-12-09 실제 리포트(card-frame, /VbV/mobilev2/MBVTFX400.jsp): "monimo pay 결제"·"오픈앱카드" 등 큰 글자는 그림이라 DOM 글자가 없다.
+  //   div#wrap > div.header.main(닫기) / form#regFormId > div.top_wrap(모니모 앱 설치하기) / section.content >
+  //   ul.payment_wrap.first > li.payment_list > a[href=javascript:appCardCall_MP();] "삼성카드 앱카드가 이사왔어요."  ← 남길 칸
+  //   (나머지 li: "국민, 롯데카드 앱에서 결제" / ul.payment_wrap.divide: "일반/SMS결제", li#SIMPLEPAY_ID "PAYCO, 삼성페이")
+  const ANCHOR_SEL = 'a[href*="appCardCall"]';
+  const ANCHOR_TEXTS = ["앱카드가 이사왔어요", "monimo pay 결제"];
+  const OTHERS = ["오픈앱카드", "다른결제", "간편결제", "모니모 앱 설치하기", "국민, 롯데카드 앱에서 결제", "일반/SMS결제", "PAYCO, 삼성페이"].map((o) => B.compact(o).toLowerCase());
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "TEMPLATE", "IFRAME"]); // 입력칸은 보이면 숨김 대상(숨은 입력칸은 display:none 이라 그대로)
   const textOf = (el) => B.compact(el.textContent || "").toLowerCase();
+  const CLICKABLE = 'a, button, [onclick], [role="button"], input[type="button"], input[type="submit"]';
 
-  /** monimo pay 결제 칸: 글자를 품은 가장 안쪽 요소에서 시작해, 다른 선택지를 품지 않는 한 위로 */
+  /** monimo pay 결제 칸: 시작 요소에서, 다른 선택지(글자·누를 거리)를 품지 않는 한 위로 */
   function keepBox(doc) {
-    const hits = B.findByText(doc.body, ["monimo pay 결제"]);
-    if (!hits.length) {
-      // 글자가 여러 요소에 쪼개져 있을 때: "monimo" 를 품은 요소에서 위로 올라가며 합친 글자로
-      const m = B.findByText(doc.body, ["monimo"]).filter((el) => !textOf(el).includes("설치"));
-      for (const el of m) {
-        let n = el;
-        while (n && n !== doc.body && !textOf(n).includes(KEEP)) n = n.parentElement;
-        if (n && n !== doc.body) { hits.push(n); break; }
-      }
-    }
-    const first = hits.find((el) => el !== doc.body && el !== doc.documentElement);
+    let first = doc.querySelector(ANCHOR_SEL);
+    if (!first) first = B.findByText(doc.body, ANCHOR_TEXTS).find((el) => el !== doc.body && el !== doc.documentElement) || null;
     if (!first) return null;
     let box = first;
-    while (box.parentElement && box.parentElement !== doc.body &&
-      !OTHERS.some((o) => textOf(box.parentElement).includes(B.compact(o).toLowerCase()))) box = box.parentElement;
+    for (;;) {
+      const p = box.parentElement;
+      if (!p || p === doc.body || p === doc.documentElement) break;
+      if (OTHERS.some((o) => textOf(p).includes(o))) break;
+      if ([...p.querySelectorAll(CLICKABLE)].some((c) => !box.contains(c) && c !== p)) break; // 다른 누를 거리가 섞이면 멈춤
+      box = p;
+    }
     return box;
   }
 
