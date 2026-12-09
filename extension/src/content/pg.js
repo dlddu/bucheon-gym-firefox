@@ -11,12 +11,45 @@
 (function () {
   "use strict";
   const B = globalThis.BGF;
-  if (!B || window.top !== window) return;
+  if (!B) return;
 
   const urlNoQuery = (u) => {
     if (!u) return null;
     try { const x = new URL(u, location.href); return x.protocol.startsWith("http") ? x.origin + x.pathname : x.protocol; } catch (e) { return "?"; }
   };
+
+  // ---------------- 결제창 안의 창(iframe) ----------------
+  // 카드사 인증 창(CERT_SHOW_FRAME)은 먼저 결제창 주소(xansimstart.jsp 등)로 열렸다가 카드사 사이트로 넘어간다.
+  // 넘어가는 곳의 "사이트 이름(host)"만 기록한다 — 권한을 정하려고. 주소 뒤 값·입력값·스크립트 내용은 남기지 않는다.
+  if (window.top !== window) {
+    const seen = new Set();
+    const snapshot = (why) => {
+      const hosts = new Set();
+      const addHost = (u) => { try { const x = new URL(u, location.href); if (x.protocol.startsWith("http") && x.host !== location.host) hosts.add(x.host); } catch (e) { /* 무시 */ } };
+      const forms = [...document.forms].map((f) => {
+        const action = f.getAttribute("action");
+        if (action) addHost(action);
+        return { form: f.getAttribute("name") || B.shortName(f), action: urlNoQuery(action), target: f.getAttribute("target") || null, method: (f.getAttribute("method") || "get").toLowerCase() };
+      });
+      for (const sc of document.scripts) {
+        if (sc.src) { addHost(sc.src); continue; }
+        for (const m of String(sc.textContent).matchAll(/https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)) hosts.add(m[1].toLowerCase());
+      }
+      for (const el of document.querySelectorAll("iframe[src], a[href]")) addHost(el.getAttribute("src") || el.getAttribute("href"));
+      hosts.delete(location.host);
+      const data = { why, path: location.pathname, name: window.name || null, forms: forms.slice(0, 10), hosts: [...hosts].slice(0, 20) };
+      const key = JSON.stringify([data.path, data.forms, data.hosts]);
+      if (seen.has(key)) return;
+      seen.add(key);
+      B.traceNow("pg-frame", data);
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => snapshot("ready"), { once: true });
+    else snapshot("ready");
+    // 스크립트가 넘어가기 직전에 action 을 바꾸고 submit 하는 경우
+    window.addEventListener("pagehide", () => snapshot("leave"));
+    document.addEventListener("submit", () => snapshot("submit"), true);
+    return;
+  }
 
   const labelText = (input) => {
     const doc = input.ownerDocument;
