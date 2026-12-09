@@ -13,6 +13,11 @@
   const B = globalThis.BGF;
   if (!B || window.top !== window) return;
 
+  const urlNoQuery = (u) => {
+    if (!u) return null;
+    try { const x = new URL(u, location.href); return x.protocol.startsWith("http") ? x.origin + x.pathname : x.protocol; } catch (e) { return "?"; }
+  };
+
   const labelText = (input) => {
     const doc = input.ownerDocument;
     const l = (input.id && doc.querySelector(`label[for="${CSS.escape(input.id)}"]`)) || input.closest("label");
@@ -39,7 +44,16 @@
         .map((el) => `${B.shortName(el)} — ${B.maskText(B.labelOf(el)).slice(0, 30)}`),
       iframes: [...document.querySelectorAll("iframe")].map((f) => {
         try { return new URL(f.src, location.href).origin + new URL(f.src, location.href).pathname; } catch (e) { return "?"; }
-      })
+      }),
+      // 카드사 인증 창(삼성카드 등)이 결제창 안 iframe 으로 뜬다 — 그 창이 어느 주소로 열렸는지(권한을 정하려고).
+      // form 이 target 으로 iframe 에 POST 하므로 form 의 action·target 과 iframe 의 이름·보임·지금 주소(같은 출처일 때만)를 남긴다. 쿼리 제외
+      frames: [...document.querySelectorAll("iframe")].map((f) => {
+        let now = null;
+        try { now = f.contentWindow && f.contentWindow.location.origin + f.contentWindow.location.pathname; } catch (e) { now = "다른 출처"; }
+        return { el: B.shortName(f), name: f.name || null, shown: B.isShown(f), src: urlNoQuery(f.getAttribute("src")), now };
+      }),
+      forms: [...document.querySelectorAll("form")].filter((f) => f.getAttribute("action") || f.getAttribute("target"))
+        .map((f) => ({ form: f.getAttribute("name") || B.shortName(f), action: urlNoQuery(f.getAttribute("action")), target: f.getAttribute("target") || null, method: (f.getAttribute("method") || "get").toLowerCase() }))
     },
     outline: B.outline(document.body, { maxLines: 400, mask: true })
   }));

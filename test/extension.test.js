@@ -447,6 +447,28 @@ test("결제창 리포트: 숨은 입력칸은 줄마다가 아니라 개수만(
   assert.ok(!JSON.stringify(r).includes("SECRET-MXID"));
 });
 
+test("결제창 리포트: 카드사 인증 창(iframe)이 어느 주소로 열렸는지 — form 의 action·target, iframe 이름·보임(쿼리 제외)", async () => {
+  const { window } = await load("pg_start.html", START_URL, {
+    scripts: PG, wait: 600,
+    before: (w) => {
+      fakeInsControl([])(w);
+      const d = w.document;
+      // 다음을 누른 뒤처럼: 사이트가 카드사 인증 form 을 CERT_SHOW_FRAME 으로 보내고 그 창을 보인다
+      const f = d.querySelector('form[name="xansimform"]');
+      f.setAttribute("action", "https://card.example.test/auth/start.do?token=SECRET-Q");
+      f.setAttribute("target", "CERT_SHOW_FRAME");
+      d.getElementById("cert_show").style.display = "block";
+      d.getElementById("base_wrap").style.display = "none";
+    }
+  });
+  const r = await window.BGF.buildReport();
+  const form = r.page.pg.forms.find((x) => x.form === "xansimform");
+  assert.equal(JSON.stringify(form), JSON.stringify({ form: "xansimform", action: "https://card.example.test/auth/start.do", target: "CERT_SHOW_FRAME", method: "post" }));
+  const frame = r.page.pg.frames.find((x) => x.name === "CERT_SHOW_FRAME");
+  assert.equal(frame.shown, true);
+  assert.ok(!JSON.stringify(r).includes("SECRET-Q"), "쿼리(토큰) 없음");
+});
+
 test("예약 화면 리포트: 시간표·상품선택 영역(#reservationSection) 구조 요약", async () => {
   const { window } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", { scripts: BEST, wait: 300 });
   const r = await window.BGF.buildReport();
