@@ -1,0 +1,13 @@
+/* 카드사 인증 창(삼성카드 vbv.samsungcard.co.kr) — card.js 가 "monimo pay 결제" 칸에 [data-bgf-keep],
+ * 그 조상에 [data-bgf-chain], 그때 보이던 나머지에 [data-bgf-hide], html.bgf-card 를 붙인다. 못 찾으면 아무것도 안 바뀜. */
+html.bgf-card:not(.bgf-off) body [data-bgf-hide] { display: none !important; }
+/* 남긴 칸을 창 세로 가운데로 */
+html.bgf-card:not(.bgf-off) body {
+  display: flex !important; flex-direction: column !important; justify-content: center !important;
+  min-height: 100vh !important; min-height: 100dvh !important; margin: 0 !important; box-sizing: border-box !important;
+}
+html.bgf-card:not(.bgf-off) [data-bgf-chain] {
+  position: static !important; transform: none !important; height: auto !important; min-height: 0 !important;
+  margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; overflow: visible !important;
+}
+html.bgf-card:not(.bgf-off) [data-bgf-keep] { margin-top: 0 !important; margin-bottom: 0 !important; }
