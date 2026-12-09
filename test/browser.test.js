@@ -34,7 +34,7 @@ async function open(url, { styles, width = W } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const routes = {
     "/fmcs/1": "home_real_out.html", "/fmcs/198": "login198_real.html", "/fmcs/541": "reserve_real.html",
-    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html"
+    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html", "/jsp/crdt/m/start.jsp": "pg_start.html"
   };
   const visited = [];
   await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr|pg\.firstpay\.co\.kr)\//, (route) => {
@@ -506,6 +506,46 @@ test("결제창 약관(pg.css + pg.js, 실제 구조): 금액·전체동의·취
 
   await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
   for (const s of ["#title_wrap", "#agree1", "#copy_wrap"]) assert.equal(await shown(s), true, `원래 화면: ${s}`);
+  await page.ctx.close();
+});
+
+test("카드 선택 화면(pg.js + pg.css): 삼성 골라 두고 '결제 카드 삼성' 글자 줄 + 다음만, 세로 가운데, 나중에 뜨는 키패드는 보임", { skip }, async () => {
+  const page = await open("https://pg.firstpay.co.kr/jsp/crdt/m/start.jsp", { styles: css("loading", "base", "pg") });
+  await page.evaluate(() => {
+    window.__clicks = [];
+    document.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && !a.closest(".bgf-ui")) { e.preventDefault(); __clicks.push(a.closest("li") ? a.closest("li").id : a.textContent.trim()); } }, true);
+  });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement, "::before").content), '"불러오는 중…"', "정리 전엔 로딩 화면");
+  await runContent(page, ["common", "pg"], {}, 800);
+  assert.equal(await page.textContent("#card_selected"), "삼성", "사이트 insControl 로 삼성이 골라짐");
+  assert.equal(await page.evaluate(() => document.querySelector('#crdtform input[name="CardSelect"]').value), "03");
+  const shown = (s) => page.evaluate((s) => document.querySelector(s).getClientRects().length > 0, s);
+  for (const s of ["#title_wrap", "#top_info", "#content_wrap", "#card_select_title", ".card_arrow1", "#inst_wrap", "#app_card_wrap", "#cancel", "#copy_wrap"]) {
+    assert.equal(await shown(s), false, `${s} 숨김`);
+  }
+  for (const s of ["#card_selected", "#next a", "#bgf-bar"]) assert.equal(await shown(s), true, `${s} 보임`);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("select_card_wrap"), "::before").content), '"결제 카드"');
+
+  // 고른 카드는 버튼이 아님: 눌러도 카드 목록이 안 열리고 링크도 안 눌림
+  const cardRow = await probe(page, "#select_card_wrap");
+  await tap(page, cardRow.cx, cardRow.cy);
+  assert.deepEqual(await page.evaluate(() => __clicks), [], "카드 줄은 눌리지 않음");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#select_card_wrap a")).pointerEvents), "none");
+
+  const next = await probe(page, "#next a");
+  assert.ok(next.h >= 56 && next.w > 300 && next.right <= W, "다음이 크다: " + JSON.stringify(next));
+  const mid = (cardRow.top + next.top + next.h) / 2;
+  assert.ok(Math.abs(mid - (H - 64) / 2) < 40, `세로 가운데: ${mid} vs ${(H - 64) / 2}`);
+  assert.ok(next.hit);
+  await tap(page, next.cx, next.cy);
+  assert.deepEqual(await page.evaluate(() => __clicks), ["next"], "사람이 누른 다음만");
+
+  // 나중에 뜨는 키패드(처음엔 숨어 있던 것)는 보임
+  await page.evaluate(() => { document.getElementById("keypad_layer").style.display = "block"; });
+  assert.equal(await shown("#keypad_layer iframe"), true);
+
+  await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
+  for (const s of ["#title_wrap", "#app_card_wrap", "#cancel"]) assert.equal(await shown(s), true, `원래 화면: ${s}`);
   await page.ctx.close();
 });
 

@@ -81,3 +81,51 @@ html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li > a {
 }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li#cancel > a { background: #fff !important; color: #222 !important; border: 1px solid #c8ccd4 !important; }
 html:not(.bgf-off) body:has(#content_wrap #all_agree) #submit_wrap li#next > a { background: #1f6feb !important; color: #fff !important; border: 0 !important; }
+
+/* ---------------- 카드 선택 화면(start.jsp) ----------------
+ * pg.js 가 카드를 골라 둔 뒤 html.bgf-pg-start 를 붙이고, 남길 것(고른 카드 [data-bgf-card], 다음 [data-bgf-next])의
+ * 조상엔 [data-bgf-chain], 공통 조상엔 [data-bgf-pg-root], 그때 보이던 나머지엔 [data-bgf-hide] 를 붙인다.
+ * 나중에 뜨는 키패드·인증 창은 표시가 없어 그대로 보인다. */
+html.bgf-pg-start:not(.bgf-off) body [data-bgf-hide] { display: none !important; }
+html.bgf-pg-start:not(.bgf-off) body { margin: 0 !important; padding: 0 0 64px !important; background: #f4f6f8 !important; }
+/* 남길 것의 조상들: 사이트의 칸 모양(배경·테두리·뜨기·높이)을 없앤 평범한 상자로 */
+html.bgf-pg-start:not(.bgf-off) [data-bgf-chain] {
+  float: none !important; position: static !important; transform: none !important; width: auto !important; height: auto !important;
+  min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important; list-style: none !important; line-height: normal !important;
+}
+/* 공통 조상: 세로 가운데로 모아 둠(아래 바 64px 빼고) */
+html.bgf-pg-start:not(.bgf-off) [data-bgf-pg-root] {
+  display: flex !important; flex-direction: column !important; justify-content: center !important; gap: 12px !important;
+  box-sizing: border-box !important; min-height: calc(100vh - 64px) !important; min-height: calc(100dvh - 64px) !important;
+  max-width: 560px !important; margin: 0 auto !important; padding: 12px !important;
+}
+html.bgf-pg-start:not(.bgf-off) [data-bgf-pg-root] > * { width: 100% !important; box-sizing: border-box !important; }
+
+/* 고른 카드: 버튼이 아니라 "결제 카드  삼성" 글자 줄로 */
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] {
+  display: flex !important; align-items: baseline !important; justify-content: space-between !important; gap: 12px !important;
+  box-sizing: border-box !important; width: 100% !important; margin: 0 !important; padding: 18px 16px !important; list-style: none !important;
+  border: 0 !important; border-radius: 12px !important; background: #1f2340 !important; color: #fff !important; float: none !important;
+}
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card]::before { content: "결제 카드" !important; font-size: 16px !important; }
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] #card_select_title,
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] .arrow_bg,
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] #card_select_show { display: none !important; }
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] li,
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] a {
+  float: none !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
+  border: 0 !important; background: transparent !important; box-shadow: none !important; color: inherit !important;
+  pointer-events: none !important; text-decoration: none !important; line-height: normal !important;
+}
+html.bgf-pg-start:not(.bgf-off) [data-bgf-card] #card_selected {
+  float: none !important; color: #fff !important; font-size: 24px !important; font-weight: 700 !important; background: none !important;
+}
+
+/* 다음: 크게 */
+html.bgf-pg-start:not(.bgf-off) [data-bgf-next] {
+  display: flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important;
+  box-sizing: border-box !important; width: 100% !important; min-height: 60px !important; margin: 0 !important; padding: 0 16px !important;
+  float: none !important; border: 0 !important; border-radius: 12px !important; background: #1f6feb !important; color: #fff !important;
+  font-size: 20px !important; font-weight: 700 !important; text-decoration: none !important; line-height: normal !important;
+}

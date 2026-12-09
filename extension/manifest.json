@@ -132,9 +132,12 @@
     {
       "matches": [
         "https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp",
-        "https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp?*"
+        "https://pg.firstpay.co.kr/jsp/crdt/m/terms.jsp?*",
+        "https://pg.firstpay.co.kr/jsp/crdt/m/start.jsp",
+        "https://pg.firstpay.co.kr/jsp/crdt/m/start.jsp?*"
       ],
       "css": [
+        "src/content/loading.css",
         "src/content/pg.css"
       ],
       "run_at": "document_start"

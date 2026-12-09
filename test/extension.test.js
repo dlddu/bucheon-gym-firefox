@@ -378,6 +378,75 @@ test("결제창 리포트: 체크박스·버튼·구조 요약은 넣고, 입력
   assert.ok(store.debugLog.some((e) => e.type === "pg-page"));
 });
 
+// 카드 선택 화면(start.jsp). jsdom 은 인라인 onclick 을 안 돌리므로 사이트의 insControl 을 흉내 내 붙인다
+const START_URL = "https://pg.firstpay.co.kr/jsp/crdt/m/start.jsp";
+const fakeInsControl = (clicks) => (w) => {
+  const d = w.document;
+  d.addEventListener("click", (e) => {
+    const a = e.target.closest("a");
+    if (a && !a.closest(".bgf-ui")) { e.preventDefault(); clicks.push(B_label(a)); }
+    const opt = e.target.closest("#card_list .card_btn2");
+    if (opt) { d.getElementById("card_selected").textContent = opt.textContent.trim(); clicks.push("card:" + opt.id); }
+  }, true);
+};
+const B_label = (a) => a.closest("li") && a.closest("li").id || a.textContent.trim();
+
+test("카드 선택 화면: 설정한 카드(기본 삼성)를 골라 두고, 고른 카드·다음만 남김. 다음·취소는 안 누름", async () => {
+  const clicks = [];
+  const { document, store, navigations } = await load("pg_start.html", START_URL, { scripts: PG, before: fakeInsControl(clicks), wait: 600 });
+  assert.equal(document.getElementById("card_selected").textContent, "삼성");
+  assert.deepEqual([...clicks], ["card:ssCard"], "카드 목록의 삼성만 누름");
+  assert.deepEqual(navigations, []);
+  const html = document.documentElement;
+  assert.ok(html.classList.contains("bgf-pg-start") && html.classList.contains("bgf-ready"));
+  const hide = (sel) => document.querySelector(sel).closest("[data-bgf-hide]") !== null;
+  for (const s of ["#title_wrap", "#top_info", "#content_wrap", "#inst_wrap", "#app_card_wrap", "#cancel", "#copy_wrap"]) assert.ok(hide(s), `${s} 숨김`);
+  for (const s of ["#select_card_wrap", "#card_selected", "#next a"]) assert.ok(!hide(s), `${s} 남김`);
+  assert.ok(!hide("#keypad_layer") && !hide("#cert_show"), "처음에 숨어 있던 키패드·인증 창은 표시 안 붙임(나중에 뜨면 보임)");
+  assert.ok(document.querySelector("#next a").hasAttribute("data-bgf-next"));
+  assert.ok(document.getElementById("select_card_wrap").hasAttribute("data-bgf-card"));
+  const t = store.debugLog.find((e) => e.type === "pg-start").data;
+  assert.equal(t.card, "selected");
+  assert.equal(t.root, "div#base_wrap");
+});
+
+test("카드 선택 화면: 카드 설정을 비우면 안 고르고 화면도 그대로, 이미 골라져 있으면 다시 안 누름", async () => {
+  const c1 = [];
+  const off = await load("pg_start.html", START_URL, { scripts: PG, before: fakeInsControl(c1), storage: { settings: { pgCard: "" } }, wait: 600 });
+  assert.equal(off.document.getElementById("card_selected").textContent, "신용카드 선택");
+  assert.equal(c1.length, 0);
+  assert.ok(!off.document.documentElement.classList.contains("bgf-pg-start"), "카드가 안 골라졌으면 정리 안 함");
+  assert.equal(off.document.querySelectorAll("[data-bgf-hide]").length, 0);
+  assert.ok(off.document.documentElement.classList.contains("bgf-ready"));
+
+  const c2 = [];
+  const already = await load("pg_start.html", START_URL, {
+    scripts: PG, wait: 600,
+    before: (w) => { fakeInsControl(c2)(w); w.document.getElementById("card_selected").textContent = "삼성"; }
+  });
+  assert.equal(c2.length, 0);
+  assert.equal(already.store.debugLog.find((e) => e.type === "pg-start").data.card, "already");
+  assert.ok(already.document.documentElement.classList.contains("bgf-pg-start"));
+});
+
+test("카드 선택 화면: 목록에 없는 카드면 안 고르고 화면 그대로(직접 고르게)", async () => {
+  const c = [];
+  const { document, store } = await load("pg_start.html", START_URL, { scripts: PG, before: fakeInsControl(c), storage: { settings: { pgCard: "롯데" } }, wait: 600 });
+  assert.equal(store.debugLog.find((e) => e.type === "pg-start").data.card, "no-option");
+  assert.ok(!document.documentElement.classList.contains("bgf-pg-start"));
+  assert.equal(c.length, 0);
+});
+
+test("결제창 리포트: 숨은 입력칸은 줄마다가 아니라 개수만(구조가 잘리지 않게)", async () => {
+  const { window } = await load("pg_start.html", START_URL, { scripts: PG, before: fakeInsControl([]), wait: 600 });
+  const r = await window.BGF.buildReport();
+  assert.ok(!r.page.outline.some((l) => /input \{type=hidden/.test(l)), r.page.outline.join("\n"));
+  assert.ok(r.page.outline.some((l) => /\(숨은 입력칸 3개\)/.test(l)));
+  assert.ok(r.page.outline.some((l) => /^ +a \{href=#\} — 취소$/.test(l)) && !r.page.outline.includes("…(생략)"), "뒤쪽(취소/다음)까지 찍힘");
+  assert.equal(r.page.pg.start.cardSelected, "삼성");
+  assert.ok(!JSON.stringify(r).includes("SECRET-MXID"));
+});
+
 test("예약 화면 리포트: 시간표·상품선택 영역(#reservationSection) 구조 요약", async () => {
   const { window } = await load("reserve_real.html", "https://www.best.or.kr/fmcs/541", { scripts: BEST, wait: 300 });
   const r = await window.BGF.buildReport();

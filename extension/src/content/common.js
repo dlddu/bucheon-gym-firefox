@@ -12,7 +12,8 @@
     autoSubmit: false,    // 입력 후 로그인 버튼까지 자동 클릭
     autoAgree: true,      // 결제 화면에서 "이용약관에 동의합니다" 자동 체크(결제하기는 직접 누름)
     center: "소사국민체육센터", // 예약 화면에서 고정할 센터
-    event: "헬스프로그램"       // 예약 화면에서 고정할 종목
+    event: "헬스프로그램",      // 예약 화면에서 고정할 종목
+    pgCard: "삼성"             // 카드 결제창(start.jsp)에서 자동으로 고를 카드(비우면 안 고름)
   };
 
   const HOME_URL = "https://www.best.or.kr/fmcs/1";
@@ -400,7 +401,15 @@
       let disp = "";
       try { if (el.ownerDocument.defaultView.getComputedStyle(el).display === "none") disp = " [none]"; } catch (e) { /* 무시 */ }
       lines.push(`${"  ".repeat(depth)}${shortName(el)}${extra ? " {" + extra + "}" : ""}${disp}${t ? " — " + t : ""}`);
-      if (depth < maxDepth) for (const c of el.children) walk(c, depth + 1);
+      if (depth < maxDepth) {
+        // 숨은 입력칸(input[type=hidden])은 줄마다 쓰지 않고 개수만 — 결제창은 수백 개라 화면 구조가 잘렸다(2026-12-09 리포트)
+        let hiddenInputs = 0;
+        for (const c of el.children) {
+          if (c.tagName === "INPUT" && (c.type || "").toLowerCase() === "hidden") { hiddenInputs++; continue; }
+          walk(c, depth + 1);
+        }
+        if (hiddenInputs && lines.length < maxLines) lines.push(`${"  ".repeat(depth + 1)}(숨은 입력칸 ${hiddenInputs}개)`);
+      }
     };
     walk(root, 0);
     if (lines.length >= maxLines) lines.push("…(생략)");

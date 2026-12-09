@@ -2,7 +2,7 @@
 const api = globalThis.browser || globalThis.chrome;
 const DEFAULTS = {
   cleanup: true, autoFill: true, autoSubmit: false, autoAgree: true,
-  center: "소사국민체육센터", event: "헬스프로그램"
+  center: "소사국민체육센터", event: "헬스프로그램", pgCard: "삼성"
 };
 
 async function saveSetting(key, value) {
