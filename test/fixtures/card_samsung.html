@@ -1,30 +1,47 @@
 <!doctype html>
-<!-- 삼성카드 결제 인증 창 vbv.samsungcard.co.kr/VbV/mobile/MBITFX201.htm 흉내(구조는 추측 — 2026-12-09 스크린샷의 글자만 맞춤).
-     실제 DOM 은 다음 리포트의 card-frame 기록으로 확인한다. 값은 가짜이며 리포트에 들어가면 안 된다. -->
+<!-- 삼성카드 결제 인증 창 vbv.samsungcard.co.kr/VbV/mobilev2/MBVTFX400.jsp 흉내.
+     구조는 2026-12-09 실제 리포트(card-frame outline)대로. "monimo pay 결제"·"오픈앱카드" 등 큰 글자는 실제로 그림(글자 없음).
+     스타일은 추측. 값은 가짜이며 리포트에 들어가면 안 된다. -->
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>삼성카드</title>
 <style>
   body { margin: 0; font-family: sans-serif; }
-  .header { display: flex; justify-content: space-between; padding: 16px; border-bottom: 1px solid #ddd; }
-  .wrap { padding: 16px; }
-  .monimo-install { margin: 8px 0 16px; color: #06c; }
-  .card { border: 1px solid #ccc; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
-  .layer { display: none; position: fixed; inset: 0; background: #fff; }
+  #wrap { min-height: 100vh; padding-bottom: 40px; }
+  .header { display: flex; justify-content: space-between; padding: 16px; height: 40px; }
+  .hidden { display: none; }
+  .top_wrap { text-align: right; padding: 8px 16px; }
+  .content { padding: 0 16px; }
+  .payment_wrap { list-style: none; margin: 0 0 12px; padding: 0; }
+  .payment_list { border-radius: 16px; background: #f4f6f8; margin-bottom: 12px; }
+  .payment_list a { display: block; padding: 20px; }
+  .payment_content_box { height: 30px; background: #ddd; }
+  .laypop_mpc { display: none; position: fixed; inset: 0; background: #fff; }
 </style></head>
-<body>
-<div class="header"><span>Samsung Card</span><button type="button" id="close" onclick="__clicks.push('close')">X</button></div>
-<div class="wrap">
-  <a href="#install" class="monimo-install" id="install">모니모 앱 설치하기</a>
-  <ul class="list">
-    <li class="card" id="monimo">
-      <p>삼성카드 앱카드가 이사왔어요.</p>
-      <a href="#pay" id="monimo-pay" onclick="__clicks.push('monimo')"><b>monimo</b> pay 결제 &gt;</a>
-    </li>
-    <li class="card" id="open"><a href="#open" onclick="__clicks.push('open')">오픈앱카드</a></li>
-    <li class="card" id="other"><a href="#other" onclick="__clicks.push('other')">다른결제</a></li>
-    <li class="card" id="simple"><a href="#simple" onclick="__clicks.push('simple')">간편결제</a></li>
-  </ul>
-  <form name="f" method="post" action="/VbV/mobile/next.htm"><input type="hidden" name="xid" value="SECRET-XID"><input type="text" name="phone" value="010-1234-5678"></form>
+<body class="w768">
+<div id="wrap" class="new_appcard25">
+  <div class="header main"><div class="samsung_logo"><img alt=""></div>
+    <button type="button" class="cancel_btn normal" id="close" onclick="__clicks.push('close')"><img alt=""><span class="hidden">닫기</span></button></div>
+  <form id="regFormId" name="Reg_Form" method="post" action="/VbV/mobilev2/next.jsp">
+    <iframe id="APPCARD_FRAME" name="APPCARD_FRAME" style="display:none"></iframe>
+    <div class="top_wrap right"><div class="install_app_btn"><a id="install" href="#" onclick="__clicks.push('install')">모니모 앱 설치하기</a></div></div>
+    <section class="content">
+      <ul class="payment_wrap first">
+        <li class="payment_list" id="monimo"><a id="monimo-pay" href="javascript:__clicks.push('monimo');appCardCall_MP();">
+          <div class="payment_content"><p>삼성카드 앱카드가 이사왔어요.</p><div class="payment_content_box"></div></div>
+          <div class="payment_img"><img alt=""></div></a></li>
+        <li class="payment_list" id="open"><a href="#" onclick="__clicks.push('open')">
+          <div class="payment_content"><div class="payment_content_box"></div><p class="payment_txt">국민, 롯데카드 앱에서 결제</p></div>
+          <div class="payment_img"><img alt=""></div></a>
+          <article class="laypop_mpc laypop_base06 lpfull new_2203" id="layer"><div class="laypop_content"><div class="scrollview ui_scrollview">안내</div></div></article></li>
+      </ul>
+      <ul class="payment_wrap divide" id="divide">
+        <li class="payment_list" id="other"><a href="#" onclick="__clicks.push('other')"><div class="payment_content"><div class="payment_content_box"></div><p class="payment_txt">일반/SMS결제</p></div></a>
+          <article class="laypop_mpc laypop_base06 lpfull new_2203"><div class="laypop_content"><div class="scrollview ui_scrollview"></div></div></article></li>
+        <li class="payment_list" id="SIMPLEPAY_ID"><a href="#" onclick="__clicks.push('simple')"><div class="payment_content small_img"><div class="payment_content_box"></div><p class="payment_txt">PAYCO, 삼성페이</p></div></a>
+          <article class="laypop_mpc laypop_base06 lpfull new_2203"><div class="laypop_content"><div class="scrollview ui_scrollview"></div></div></article></li>
+      </ul>
+    </section>
+    <input type="hidden" name="xid" value="SECRET-XID"><input type="hidden" name="enc" value="SECRET-ENC">
+  </form>
 </div>
-<div class="layer" id="layer">인증 진행 중</div>
-<script>window.__clicks = [];</script>
+<script>window.__clicks = []; function appCardCall_MP() {}</script>
 </body></html>

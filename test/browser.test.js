@@ -35,7 +35,7 @@ async function open(url, { styles, width = W } = {}) {
   const routes = {
     "/fmcs/1": "home_real_out.html", "/fmcs/198": "login198_real.html", "/fmcs/541": "reserve_real.html",
     "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html", "/jsp/crdt/m/start.jsp": "pg_start.html", "/jsp/crdt/m/xansimstart.jsp": "pg_xansimstart.html",
-    "/VbV/mobile/MBITFX201.htm": "card_samsung.html"
+    "/VbV/mobilev2/MBVTFX400.jsp": "card_samsung.html"
   };
   const visited = [];
   await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr|pg\.firstpay\.co\.kr|vbv\.samsungcard\.co\.kr)\//, (route) => {
@@ -581,27 +581,27 @@ test("결제창 안의 창(iframe): 카드사로 넘어가는 사이트 이름�
 });
 
 test("삼성카드 인증 창: monimo pay 결제 칸만 가운데, 나머지 안 보임, 누르지 않음, 원래 화면 따라감", { skip }, async () => {
-  const page = await open("https://vbv.samsungcard.co.kr/VbV/mobile/MBITFX201.htm", { styles: css("base", "card") });
+  const page = await open("https://vbv.samsungcard.co.kr/VbV/mobilev2/MBVTFX400.jsp", { styles: css("base", "card") });
   await runContent(page, ["common", "card"], {}, 600);
   const shown = (s) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }, s);
   assert.equal(await page.evaluate(() => document.querySelector("[data-bgf-keep]") && document.querySelector("[data-bgf-keep]").id), "monimo", "monimo 칸을 남김");
   assert.equal(await shown("#monimo-pay"), true);
-  for (const s of ["#close", "#install", "#open", "#other", "#simple"]) assert.equal(await shown(s), false, `${s} 안 보임`);
+  for (const s of ["#close", "#install", "#open", "#other", "#SIMPLEPAY_ID", "#divide"]) assert.equal(await shown(s), false, `${s} 안 보임`);
   const p = await probe(page, "#monimo");
   assert.ok(near(p.cy, H / 2, 4), `세로 가운데 ${JSON.stringify(p)}`);
   const pay = await probe(page, "#monimo-pay");
   assert.ok(pay.hit, "결제 버튼은 누를 수 있음");
   assert.deepEqual(await page.evaluate(() => __clicks), [], "스스로 누르지 않음");
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("layer")).display), "none", "숨어 있던 레이어는 건드리지 않음");
-  assert.equal(await page.evaluate(() => document.getElementById("layer").hasAttribute("data-bgf-hide")), false);
+  assert.equal(await page.evaluate(() => document.getElementById("APPCARD_FRAME").hasAttribute("data-bgf-hide")), false, "앱카드 창(iframe)은 건드리지 않음");
 
   const log = await page.evaluate(async () => (await browser.storage.local.get("debugLog")).debugLog || []);
   const e = log.find((x) => x.type === "card-frame");
   assert.ok(e, JSON.stringify(log));
-  assert.equal(e.data.path, "/VbV/mobile/MBITFX201.htm");
+  assert.equal(e.data.path, "/VbV/mobilev2/MBVTFX400.jsp");
+  assert.equal(e.data.keep, "li#monimo.payment_list");
   assert.ok(e.data.hidden >= 4);
   const all = JSON.stringify(log);
-  for (const secret of ["SECRET-XID", "010-1234-5678"]) assert.ok(!all.includes(secret), `${secret} 없음`);
+  for (const secret of ["SECRET-XID", "SECRET-ENC"]) assert.ok(!all.includes(secret), `${secret} 없음`);
 
   // 결제창(바깥)에서 "원래 화면"을 누르면 저장소로 전해져 이 창도 원래대로
   await page.evaluate(() => browser.storage.local.set({ bgfViewOff: { off: true, t: Date.now() } }));
