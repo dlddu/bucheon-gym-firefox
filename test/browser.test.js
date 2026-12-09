@@ -34,7 +34,7 @@ async function open(url, { styles, width = W } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const routes = {
     "/fmcs/1": "home_real_out.html", "/fmcs/198": "login198_real.html", "/fmcs/541": "reserve_real.html",
-    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html", "/jsp/crdt/m/start.jsp": "pg_start.html"
+    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html", "/jsp/crdt/m/start.jsp": "pg_start.html", "/jsp/crdt/m/xansimstart.jsp": "pg_xansimstart.html"
   };
   const visited = [];
   await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr|pg\.firstpay\.co\.kr)\//, (route) => {
@@ -546,6 +546,32 @@ test("카드 선택 화면(pg.js + pg.css): 삼성 골라 두고 '결제 카드 
 
   await page.evaluate(() => document.documentElement.classList.add("bgf-off"));
   for (const s of ["#title_wrap", "#app_card_wrap", "#cancel"]) assert.equal(await shown(s), true, `원래 화면: ${s}`);
+  await page.ctx.close();
+});
+
+test("결제창 안의 창(iframe): 카드사로 넘어가는 사이트 이름만 기록, 창 안엔 아래 바 없음, 값·토큰·쿼리 없음", { skip }, async () => {
+  const page = await open("https://pg.firstpay.co.kr/jsp/crdt/m/start.jsp", { styles: css("base") });
+  // 사이트처럼: 숨어 있던 #cert_show 를 보이고 그 안의 CERT_SHOW_FRAME 을 xansimstart.jsp 로 연다
+  await page.evaluate(() => {
+    document.getElementById("cert_show").style.display = "block";
+    document.getElementById("CERT_SHOW_FRAME").src = "https://pg.firstpay.co.kr/jsp/crdt/m/xansimstart.jsp";
+  });
+  let frame = null;
+  for (let i = 0; i < 50 && !(frame && /xansimstart/.test(frame.url())); i++) { await page.waitForTimeout(100); frame = page.frame({ name: "CERT_SHOW_FRAME" }); }
+  await frame.waitForLoadState("domcontentloaded");
+  await runContent(frame, ["common", "pg"], {}, 600); // 창 안에서도 같은 스크립트(manifest all_frames)
+  assert.equal(await frame.evaluate(() => document.getElementById("bgf-bar")), null, "창 안엔 아래 바 없음");
+  const log = await frame.evaluate(async () => (await browser.storage.local.get("debugLog")).debugLog || []);
+  const e = log.find((x) => x.type === "pg-frame");
+  assert.ok(e, JSON.stringify(log));
+  assert.equal(e.data.path, "/jsp/crdt/m/xansimstart.jsp");
+  assert.equal(e.data.name, "CERT_SHOW_FRAME");
+  // (테스트는 확장 스크립트를 인라인 <script> 로 넣어서 그 안의 주소도 잡힌다 — 실제 content script 는 페이지 스크립트가 아님)
+  assert.ok(e.data.hosts.includes("card-auth.example.test"), JSON.stringify(e.data.hosts));
+  assert.ok(!e.data.hosts.includes("pg.firstpay.co.kr"), "자기 사이트는 빼고");
+  assert.equal(e.data.forms[0].action, "https://card-auth.example.test/pay/start.do");
+  const all = JSON.stringify(log);
+  for (const secret of ["SECRET-TID", "SECRET-ENC", "buyer@example.com"]) assert.ok(!all.includes(secret), `${secret} 없음`);
   await page.ctx.close();
 });
 

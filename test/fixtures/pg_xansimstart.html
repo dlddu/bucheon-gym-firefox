@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- 결제창 안의 카드사 인증 창(iframe CERT_SHOW_FRAME)이 처음 여는 pg.firstpay.co.kr/jsp/crdt/m/xansimstart.jsp 흉내.
+     실제 내용은 모른다(2026-12-09 리포트: xansimform → 이 주소, target CERT_SHOW_FRAME). 카드사 사이트로 넘기는 form·스크립트를 가정한 시험용.
+     값·토큰은 가짜이며 리포트에 들어가면 안 된다. -->
+<html lang="ko"><head><meta charset="utf-8"><title>안심클릭</title>
+<script>var CARD_URL = "https://card-auth.example.test/pay/start?tid=SECRET-TID"; var cust = "buyer@example.com";</script></head>
+<body>
+<form name="sendForm" method="post" action="https://card-auth.example.test/pay/start.do?tid=SECRET-TID">
+  <input type="hidden" name="enc" value="SECRET-ENC-1234567890">
+</form>
+</body></html>
