@@ -157,6 +157,8 @@
       setCleanup(doc, on);
       toggle.textContent = on ? "원래 화면" : "정리된 화면";
       trace("cleanup-toggle", { on });
+      // 페이지 안의 다른 사이트 창(카드사 인증 iframe)도 따라가게 — card.js 가 이 값을 본다
+      try { api.storage.local.set({ bgfViewOff: { off: !on, t: Date.now() } }); } catch (e) { /* 무시 */ }
     });
     toggle.textContent = cleanupOn(doc) ? "원래 화면" : "정리된 화면";
     doc.body.appendChild(bar);

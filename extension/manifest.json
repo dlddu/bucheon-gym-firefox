@@ -28,7 +28,8 @@
     "https://www.best.or.kr/*",
     "https://best.or.kr/*",
     "https://sso.bucheon.go.kr/*",
-    "https://pg.firstpay.co.kr/*"
+    "https://pg.firstpay.co.kr/*",
+    "https://vbv.samsungcard.co.kr/*"
   ],
   "content_scripts": [
     {
@@ -142,6 +143,20 @@
         "src/content/pg.css"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://vbv.samsungcard.co.kr/*"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/card.js"
+      ],
+      "css": [
+        "src/content/card.css"
+      ],
+      "run_at": "document_end",
+      "all_frames": true
     }
   ],
   "browser_action": {

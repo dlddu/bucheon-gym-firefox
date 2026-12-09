@@ -34,10 +34,11 @@ async function open(url, { styles, width = W } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   const routes = {
     "/fmcs/1": "home_real_out.html", "/fmcs/198": "login198_real.html", "/fmcs/541": "reserve_real.html",
-    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html", "/jsp/crdt/m/start.jsp": "pg_start.html", "/jsp/crdt/m/xansimstart.jsp": "pg_xansimstart.html"
+    "/sso/usr/bucheon/login/view": "sso_real.html", "/jsp/crdt/m/terms.jsp": "pg_terms.html", "/jsp/crdt/m/start.jsp": "pg_start.html", "/jsp/crdt/m/xansimstart.jsp": "pg_xansimstart.html",
+    "/VbV/mobile/MBITFX201.htm": "card_samsung.html"
   };
   const visited = [];
-  await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr|pg\.firstpay\.co\.kr)\//, (route) => {
+  await ctx.route(/^https:\/\/(www\.best\.or\.kr|sso\.bucheon\.go\.kr|pg\.firstpay\.co\.kr|vbv\.samsungcard\.co\.kr)\//, (route) => {
     const u = new URL(route.request().url());
     if (route.request().resourceType() === "document") visited.push(u.pathname);
     const fixture = ctx._fixtures && ctx._fixtures[u.pathname] || routes[u.pathname];
@@ -104,7 +105,11 @@ async function runContent(page, files, storage = {}, waitMs = 1500) {
             for (const k of ks) if (k in store) out[k] = JSON.parse(JSON.stringify(store[k]));
             return out;
           },
-          async set(obj) { Object.assign(store, obj); listeners.forEach((l) => l(obj, "local")); },
+          async set(obj) {
+            const changes = {};
+            for (const [k, v] of Object.entries(obj)) { changes[k] = { oldValue: store[k], newValue: v }; store[k] = v; }
+            listeners.forEach((l) => l(JSON.parse(JSON.stringify(changes)), "local"));
+          },
           async remove(k) { delete store[k]; }
         },
         onChanged: { addListener: (fn) => listeners.push(fn) }
@@ -572,6 +577,48 @@ test("결제창 안의 창(iframe): 카드사로 넘어가는 사이트 이름�
   assert.equal(e.data.forms[0].action, "https://card-auth.example.test/pay/start.do");
   const all = JSON.stringify(log);
   for (const secret of ["SECRET-TID", "SECRET-ENC", "buyer@example.com"]) assert.ok(!all.includes(secret), `${secret} 없음`);
+  await page.ctx.close();
+});
+
+test("삼성카드 인증 창: monimo pay 결제 칸만 가운데, 나머지 안 보임, 누르지 않음, 원래 화면 따라감", { skip }, async () => {
+  const page = await open("https://vbv.samsungcard.co.kr/VbV/mobile/MBITFX201.htm", { styles: css("base", "card") });
+  await runContent(page, ["common", "card"], {}, 600);
+  const shown = (s) => page.evaluate((s) => { const el = document.querySelector(s); return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }, s);
+  assert.equal(await page.evaluate(() => document.querySelector("[data-bgf-keep]") && document.querySelector("[data-bgf-keep]").id), "monimo", "monimo 칸을 남김");
+  assert.equal(await shown("#monimo-pay"), true);
+  for (const s of ["#close", "#install", "#open", "#other", "#simple"]) assert.equal(await shown(s), false, `${s} 안 보임`);
+  const p = await probe(page, "#monimo");
+  assert.ok(near(p.cy, H / 2, 4), `세로 가운데 ${JSON.stringify(p)}`);
+  const pay = await probe(page, "#monimo-pay");
+  assert.ok(pay.hit, "결제 버튼은 누를 수 있음");
+  assert.deepEqual(await page.evaluate(() => __clicks), [], "스스로 누르지 않음");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("layer")).display), "none", "숨어 있던 레이어는 건드리지 않음");
+  assert.equal(await page.evaluate(() => document.getElementById("layer").hasAttribute("data-bgf-hide")), false);
+
+  const log = await page.evaluate(async () => (await browser.storage.local.get("debugLog")).debugLog || []);
+  const e = log.find((x) => x.type === "card-frame");
+  assert.ok(e, JSON.stringify(log));
+  assert.equal(e.data.path, "/VbV/mobile/MBITFX201.htm");
+  assert.ok(e.data.hidden >= 4);
+  const all = JSON.stringify(log);
+  for (const secret of ["SECRET-XID", "010-1234-5678"]) assert.ok(!all.includes(secret), `${secret} 없음`);
+
+  // 결제창(바깥)에서 "원래 화면"을 누르면 저장소로 전해져 이 창도 원래대로
+  await page.evaluate(() => browser.storage.local.set({ bgfViewOff: { off: true, t: Date.now() } }));
+  for (const s of ["#close", "#install", "#open"]) assert.equal(await shown(s), true, `원래 화면: ${s}`);
+  await page.evaluate(() => browser.storage.local.set({ bgfViewOff: { off: false, t: Date.now() } }));
+  assert.equal(await shown("#open"), false, "다시 정리된 화면");
+  await page.ctx.close();
+});
+
+test("삼성카드 인증 창: monimo 글자가 없으면 아무것도 안 바꾸고 구조만 기록", { skip }, async () => {
+  const page = await open("https://vbv.samsungcard.co.kr/VbV/mobile/other.htm", { styles: css("base", "card") });
+  await page.setContent('<html><body><div id="a">오픈앱카드</div><div id="b">다른결제</div></body></html>');
+  await runContent(page, ["common", "card"], {}, 5600);
+  assert.equal(await page.evaluate(() => document.querySelectorAll("[data-bgf-hide]").length), 0);
+  const log = await page.evaluate(async () => (await browser.storage.local.get("debugLog")).debugLog || []);
+  const e = log.find((x) => x.type === "card-frame");
+  assert.ok(e && e.data.keep === null && e.data.hidden === 0, JSON.stringify(log));
   await page.ctx.close();
 });
 
